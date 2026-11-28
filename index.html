@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- Scoreline version: bump on each release (major.minor); apps take it too. Build is bumped on every push. -->
   <meta name="version" content="2.0" />
-  <meta name="build" content="1795889160" />
+  <meta name="build" content="1795908446" />
   <!-- Security: scripts only from Scoreline itself and Google/Firebase (sign-in); no plugins; links can't change where
        the page loads from or where forms send; http images/requests are upgraded to https. Data feeds stay open (connect). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'self' https://cadensauce.github.io; form-action 'self'; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: ipc: http://ipc.localhost; upgrade-insecure-requests" />
@@ -1934,7 +1934,7 @@
     // A little personality: how the game is going, in one emoji line.
     function gameVibe(ev, key) {
       const state = ev.status?.type?.state;
-      if (state === "in") { if (nailBiter(ev, key)) return "🔥 Nail-biter"; const c = closeness(ev, key); return c > 0.42 ? "🧹 Running away with it" : ""; }
+      if (state === "in") { if (nailBiter(ev, key)) return "🔥 Nail-biter"; const c = closeness(ev, key), t = teamsOf(ev), g = Math.abs(Number(t[0]?.score) - Number(t[1]?.score)); return c > 0.42 && !(g <= (ONE_SCORE[key] || 8)) ? "🧹 Running away with it" : ""; }
       if (state === "post") { const t = teamsOf(ev), g = Math.abs(Number(t[0]?.score) - Number(t[1]?.score)); if (isNaN(g)) return ""; return g <= ({ mlb: 1, nfl: 3, cfb: 3, nba: 3, cbb: 3 }[key] ?? 1) ? "😮‍💨 Down to the wire" : ""; }
       return "";
     }
@@ -1948,11 +1948,25 @@
       if (fl("fav")) r = r.filter(hasFav);
       if (fl("live")) r = r.filter(isLive);
       if (fl("close") && !wpAsked && window.ScorelineWP) { wpAsked = true; Promise.all(["nfl", "cfb", "nba"].map((x) => window.ScorelineWP.ready(x).catch(() => {}))).then(() => render(false)); }   // team strength for win chances
-      if (fl("close")) r = r.slice().sort((a, b) => closeness(a, key || leagueOf(a)) - closeness(b, key || leagueOf(b)));
+      if (fl("close")) r = steadySort(r, (e) => closeness(e, key || leagueOf(e)), "t:" + key);
       return r;
 
     }
     const leagueOf = (ev) => ev.__lg || "";
+    // Closest order that doesn't jump around on every refresh: keep the last order and only move a game past
+    // another when it's clearly closer (win chance wobbles a little on every play).
+    const lastOrder = {};
+    function steadySort(arr, score, name) {
+      const prev = lastOrder[name] || new Map(), sc = new Map(arr.map((e) => [e, score(e)]));
+      const r = arr.filter((e) => prev.has(e.id)).sort((a, b) => prev.get(a.id) - prev.get(b.id))
+        .concat(arr.filter((e) => !prev.has(e.id)).sort((a, b) => sc.get(a) - sc.get(b)));
+      for (let pass = 0, moved = true; moved && pass < r.length; pass++) {
+        moved = false;
+        for (let i = 0; i < r.length - 1; i++) if (sc.get(r[i]) - sc.get(r[i + 1]) > 0.06) { [r[i], r[i + 1]] = [r[i + 1], r[i]]; moved = true; }
+      }
+      lastOrder[name] = new Map(r.map((e, i) => [e.id, i]));
+      return r;
+    }
     // Closest Games: lower = closer. Live games first, by a mix of win chance (how close to 50/50) and the score gap
     // (in "scores": a touchdown, two baskets, a run), then upcoming games (most even matchup by our team ratings),
     // then finished games (smallest margin). A tied game the favourite is sure to win isn't "close".
@@ -1981,17 +1995,17 @@
       return 1 + (hp == null ? 0.5 : Math.abs(hp - 0.5));
     }
     // 🔥 Nail-biter: only late (4th quarter / 2nd half / 8th inning on, or overtime) and really close:
-    // within one score and, when we know it, neither team above a 75% chance to win.
+    // within one score and, when we know it, neither team a near-lock (above 88%).
     function nailBiter(ev, key) {
       const t = teamsOf(ev), per = Number(ev.status?.period) || 0, gap = Math.abs(Number(t[0]?.score) - Number(t[1]?.score));
       if (!(per >= (LAST_PERIOD[key] || 4)) || isNaN(gap)) return false;
       const tight = key === "mlb" ? gap <= 1 : BB(key) ? gap <= 5 : gap <= 7;
       const hp = liveHomeChance(ev, key);
-      return tight && (hp == null || (hp >= 0.25 && hp <= 0.75));
+      return tight && (hp == null || (hp >= 0.12 && hp <= 0.88));
     }
     function sortEvents(events) {
       const rank = (ev) => (isLive(ev) ? 0 : ev.status?.type?.state === "pre" ? 1 : 2);
-      return events.slice().sort((a, b) => (hasFav(b) - hasFav(a)) || (rank(a) - rank(b)) || (new Date(a.date) - new Date(b.date)));
+      return events.slice().sort((a, b) => (hasFav(b) - hasFav(a)) || (rank(a) - rank(b)) || (new Date(a.date) - new Date(b.date)) || String(a.id).localeCompare(String(b.id)));
     }
 
     /* ---------- render: views ---------- */
@@ -2526,7 +2540,7 @@
       const liveIds = new Set();
       const liveEvs = [];
       keys.forEach((k, i) => { if (results[i].status === "fulfilled") (results[i].value.events || []).filter(isLive).forEach((e) => { liveEvs.push([e, k]); liveIds.add(e.id); }); });
-      liveEvs.sort((a, b) => (fl("close") ? closeness(a[0], a[1]) - closeness(b[0], b[1]) : 0) || hasFav(b[0]) - hasFav(a[0]));
+      { const s = fl("close") ? steadySort(liveEvs.map((x) => x[0]), (e) => closeness(e, liveEvs.find((x) => x[0] === e)[1]), "home") : liveEvs.map((x) => x[0]).sort((a, b) => (hasFav(b) - hasFav(a)) || (new Date(a.date) - new Date(b.date)) || String(a.id).localeCompare(String(b.id))); const by = new Map(liveEvs.map((x) => [x[0], x])); liveEvs.splice(0, liveEvs.length, ...s.map((e) => by.get(e))); }
       if (liveEvs.length && !fl("fav")) {
         anyLive = true;
         html += '<div class="section-title live-title"><span class="ldot"></span><b>Live now</b><span class="muted">' + liveEvs.length + " game" + (liveEvs.length > 1 ? "s" : "") + '</span></div><div class="grid">' + liveEvs.map(([e, k], i) => gameCard(e, k, i, true)).join("") + "</div>";
@@ -8115,6 +8129,6 @@
     if (store.get("afterReload", "") === "dev") { store.set("afterReload", ""); state.tab = "you"; render(); setTimeout(openDev, 700); }   // after Stop (View site as): back to Dev tools
   </script>
   <script src="models/wp.js" defer></script>
-  <script type="module" src="account.js?v=1795889160"></script>
+  <script type="module" src="account.js?v=1795908446"></script>
 </body>
 </html>
