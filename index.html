@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- Scoreline version: bump on each release (major.minor); apps take it too. Build is bumped on every push. -->
   <meta name="version" content="2.0" />
-  <meta name="build" content="1795908446" />
+  <meta name="build" content="1795908977" />
   <!-- Security: scripts only from Scoreline itself and Google/Firebase (sign-in); no plugins; links can't change where
        the page loads from or where forms send; http images/requests are upgraded to https. Data feeds stay open (connect). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'self' https://cadensauce.github.io; form-action 'self'; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: ipc: http://ipc.localhost; upgrade-insecure-requests" />
@@ -173,6 +173,9 @@
     .card.live::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--live); }
     .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
     .card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 8px; } .card-tags span { padding: 2px 9px; border-radius: 999px; background: var(--panel-2, var(--line)); color: var(--text); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .tagrow { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -2px 0 12px; padding: 1px 0; } .tagrow::-webkit-scrollbar { display: none; }
+    .tagrow button { flex: none; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 6px 11px; min-height: 32px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+    .tagrow button.on { background: var(--text); color: var(--bg); border-color: var(--text); } .tagrow button b { font-weight: 600; opacity: .6; margin-left: 5px; }
     .fe { font-style: normal; } @media (max-width: 400px) { .fe { display: none; } }   /* filter emojis: only where there is room */
     .flt-sep { align-self: center; padding: 0 3px; color: var(--muted); font-style: normal; opacity: .6; user-select: none; }
     .venue-card { padding: 14px 16px !important; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
@@ -582,7 +585,7 @@
     /* Customize: parts you turned off are hidden */
     html.h-wp [data-wpsec], html.h-plays [data-field], html.h-plays [data-feedsec], html.h-plays [data-chart],
     html.h-players .sheet [data-c="players"], html.h-tstats .sheet [data-c="stats"]:not([data-wpsec]),
-    html.h-pred .sheet .pred, html.h-pred .sheet .pick-sec, html.h-venue .venue-card, html.h-venue .sheet [data-wx], html.h-tags .card-tags { display: none !important; }
+    html.h-pred .sheet .pred, html.h-pred .sheet .pick-sec, html.h-venue .venue-card, html.h-venue .sheet [data-wx], html.h-tags .card-tags, html.h-tags .tagrow { display: none !important; }
     /* Text size (Customize) */
     html[data-ts="l"] #main, html[data-ts="l"] .sheet-root { zoom: 1.12; }
     html[data-ts="xl"] #main, html[data-ts="xl"] .sheet-root { zoom: 1.25; }
@@ -1915,6 +1918,21 @@
     }
     // Special games get a label: big games from ESPN's game note (Super Bowl, bowls, playoffs, cups) and holidays by date.
     const tagsHtml = (ev, key) => { const t = [specialGame(ev), gameVibe(ev, key)].filter(Boolean); return t.length ? '<div class="card-tags">' + t.map((x) => "<span>" + esc(x) + "</span>").join("") + "</div>" : ""; };
+    // Tap a tag (Nail-biters, Big games…) above the scores to show only those games. Not saved: tags change all the time.
+    const TAGS = [["nail", "🔥 Nail-biters"], ["wire", "😮‍💨 Down to the wire"], ["run", "🧹 Running away"], ["big", "🏆 Big games"], ["holiday", "🎉 Holiday games"]];
+    function tagKeys(ev, key) {
+      const k = [], v = gameVibe(ev, key), s = specialGame(ev);
+      if (v.includes("Nail")) k.push("nail"); else if (v.includes("wire")) k.push("wire"); else if (v.includes("Running")) k.push("run");
+      if (s) k.push(/^(🏆|🏈)/u.test(s) ? "big" : "holiday");
+      return k;
+    }
+    const tagOk = (ev, key) => !state.tag || tagKeys(ev, key).includes(state.tag);
+    function tagRow(pairs) {
+      const n = {}; pairs.forEach(([e, k]) => tagKeys(e, k).forEach((t) => { n[t] = (n[t] || 0) + 1; }));
+      const list = TAGS.filter(([t]) => n[t] || state.tag === t);
+      if (!list.length) return "";
+      return '<div class="tagrow" role="group" aria-label="Show only games tagged">' + list.map(([t, l]) => '<button type="button" data-tagf="' + t + '" class="' + (state.tag === t ? "on" : "") + '" aria-pressed="' + (state.tag === t) + '">' + l + "<b>" + (n[t] || 0) + "</b></button>").join("") + "</div>";
+    }
     function specialGame(ev) {
       const n = (ev.competitions?.[0]?.notes || []).map((x) => x?.headline || "").find(Boolean) || "";
       if (/super bowl/i.test(n)) return "🏆 Super Bowl";
@@ -1947,6 +1965,7 @@
       let r = evs;
       if (fl("fav")) r = r.filter(hasFav);
       if (fl("live")) r = r.filter(isLive);
+      if (state.tag) r = r.filter((e) => tagOk(e, key || leagueOf(e)));
       if (fl("close") && !wpAsked && window.ScorelineWP) { wpAsked = true; Promise.all(["nfl", "cfb", "nba"].map((x) => window.ScorelineWP.ready(x).catch(() => {}))).then(() => render(false)); }   // team strength for win chances
       if (fl("close")) r = steadySort(r, (e) => closeness(e, key || leagueOf(e)), "t:" + key);
       return r;
@@ -2272,11 +2291,12 @@
     function drawLeague(key, res) {
       const L = LEAGUES[key], main = $("main");
       shownWeek[key] = res.week || 0;
+      const tags = tagRow(res.events.filter((e) => (!fl("fav") || hasFav(e)) && (!fl("live") || isLive(e))).map((e) => [e, key]));
       const events = applyFilter(sortEvents(res.events), key);
       const when = viewOf(key) === "day" ? (dayOff[key] === 0 ? "today" : "on " + dateAt(dayOff[key]).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })) : weekLabel(key).toLowerCase();
-      const body = !events.length ? '<div class="empty">' + (fl("live") && fl("fav") ? "None of your ★ teams are live right now." : fl("live") ? "No live games right now." : fl("fav") ? "None of your ★ teams play " + esc(when) + "." : "No games " + esc(when) + ".") + "</div>"
+      const body = !events.length ? '<div class="empty">' + (state.tag ? "No games with that tag " + esc(when) + "." : fl("live") && fl("fav") ? "None of your ★ teams are live right now." : fl("live") ? "No live games right now." : fl("fav") ? "None of your ★ teams play " + esc(when) + "." : "No games " + esc(when) + ".") + "</div>"
         : res.grouped && !fl("close") ? groupByDay(events, key) : !fl("close") && viewOf(key) === "day" ? (() => { let i = 0; return slotsHtml(events, key, () => i++); })() : '<div class="grid">' + events.map((e, i) => gameCard(e, key, i)).join("") + "</div>";
-      paint(main, barHtml(L.name, key) + body + (!events.length && noFilters() ? '<div data-offseason="' + key + '">' + (offNote[key] || "") + "</div>" : ""), key);
+      paint(main, barHtml(L.name, key) + tags + body + (!events.length && noFilters() ? '<div data-offseason="' + key + '">' + (offNote[key] || "") + "</div>" : ""), key);
       if (!events.length && noFilters()) fillOffseason(key);
       centerChip(main.querySelector(".dchip.on"), true);   // glide, never jump (a tap may already be sliding it)
       if (searchQ[key]) applySearch(key);
@@ -2537,9 +2557,10 @@
       const otdOn = noFilters() && [...state.favs].some((k) => k !== "f1");
       if (otdOn) setTimeout(() => otdLoad().catch(() => {}), 0);
       let html = '<div data-home>' + barHtml("Today", null) + (noFilters() ? greetHtml(keys, results, f1) : "") + (otdOn ? '<div data-otd>' + otdHtml + "</div>" : "") + '<div data-home-picks>' + hpHtml + "</div>";
+      html += tagRow(keys.flatMap((k, i) => results[i].status === "fulfilled" ? (results[i].value.events || []).filter((e) => (!fl("fav") || hasFav(e)) && (!fl("live") || isLive(e))).map((e) => [e, k]) : []));
       const liveIds = new Set();
       const liveEvs = [];
-      keys.forEach((k, i) => { if (results[i].status === "fulfilled") (results[i].value.events || []).filter(isLive).forEach((e) => { liveEvs.push([e, k]); liveIds.add(e.id); }); });
+      keys.forEach((k, i) => { if (results[i].status === "fulfilled") (results[i].value.events || []).filter(isLive).filter((e) => tagOk(e, k)).forEach((e) => { liveEvs.push([e, k]); liveIds.add(e.id); }); });
       { const s = fl("close") ? steadySort(liveEvs.map((x) => x[0]), (e) => closeness(e, liveEvs.find((x) => x[0] === e)[1]), "home") : liveEvs.map((x) => x[0]).sort((a, b) => (hasFav(b) - hasFav(a)) || (new Date(a.date) - new Date(b.date)) || String(a.id).localeCompare(String(b.id))); const by = new Map(liveEvs.map((x) => [x[0], x])); liveEvs.splice(0, liveEvs.length, ...s.map((e) => by.get(e))); }
       if (liveEvs.length && !fl("fav")) {
         anyLive = true;
@@ -2548,7 +2569,7 @@
       const favEvents = [];
       keys.forEach((k, i) => {
         if (results[i].status !== "fulfilled") return;
-        (results[i].value.events || []).forEach((e) => { if (hasFav(e) && !liveIds.has(e.id)) favEvents.push([e, k]); });
+        (results[i].value.events || []).forEach((e) => { if (hasFav(e) && !liveIds.has(e.id) && tagOk(e, k)) favEvents.push([e, k]); });
       });
       if (favEvents.length && !fl("fav") && !fl("live")) {   // Live on: only live games (they are all in Live now above)
         html += '<div class="section-title"><b>★ Your teams</b></div><div class="grid">' + favEvents.map(([e, k], i) => gameCard(e, k, i, true)).join("") + "</div>";
@@ -3116,6 +3137,8 @@
         const W = window.ScorelineWP;
         return Promise.resolve(HEAT && W ? Promise.all(["nfl", "cfb", "nba"].map((x) => W.ready(x).catch(() => {}))) : 0).then(() => render(true));
       }
+      const tg = e.target.closest("[data-tagf]");
+      if (tg) { state.tag = state.tag === tg.dataset.tagf ? "" : tg.dataset.tagf; buzz(8); return softSwap(); }
       const flt = e.target.closest("[data-filter]");
       if (flt) {
         const k = flt.dataset.filter;
@@ -8129,6 +8152,6 @@
     if (store.get("afterReload", "") === "dev") { store.set("afterReload", ""); state.tab = "you"; render(); setTimeout(openDev, 700); }   // after Stop (View site as): back to Dev tools
   </script>
   <script src="models/wp.js" defer></script>
-  <script type="module" src="account.js?v=1795908446"></script>
+  <script type="module" src="account.js?v=1795908977"></script>
 </body>
 </html>
