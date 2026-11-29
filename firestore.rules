@@ -710,6 +710,67 @@ service cloud.firestore {
         && request.resource.data.at == request.time
         && (resource == null || request.time > resource.data.at + duration.value(5, 's'));
     }
+    // ---- Pick'em groups: friends compare their picks. Join with an invite link (#pg=<code>); up to 30 people.
+    // pickgroups/{gid} = { name, owner, members, code, joined, createdAt, updatedAt }. Only members can read it.
+    // pgcodes/{code} = { gid, name, owner }: whoever has the link can look it up (that's how the invite works).
+    // pickgroups/{gid}/rec/{uid}: each member's wins and losses, written only by the push worker when games end.
+    // pickgroups/{gid}/msgs: the group's chat, same safety rules as game chat (Terms 13+, chat rules, no links, 5 s).
+    function pgMembers(gid) { return get(/databases/$(database)/documents/pickgroups/$(gid)).data.members; }
+    match /pickgroups/{gid} {
+      allow get, list: if member() && me() in resource.data.members;
+      allow create: if member() && siteOpen()
+        && gid.matches('^[a-z0-9]{12}$')
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'members', 'code', 'createdAt', 'updatedAt'])
+        && request.resource.data.owner == me() && request.resource.data.members == [me()]
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 30
+        && request.resource.data.code is string && request.resource.data.code.matches('^[a-z0-9]{10}$')
+        && getAfter(/databases/$(database)/documents/pgcodes/$(request.resource.data.code)).data.gid == gid
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      // Join: add only yourself, proving you have the link (joined = "<code>:<your uid>", which only works with the code).
+      allow update: if member() && siteOpen() && !(me() in resource.data.members)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'joined', 'updatedAt'])
+        && request.resource.data.members == resource.data.members.concat([me()])
+        && request.resource.data.members.size() <= 30
+        && request.resource.data.joined == resource.data.code + ':' + me()
+        && request.resource.data.updatedAt == request.time;
+      // Leave (anyone but the owner), or the owner removes people.
+      allow update: if member() && me() in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && resource.data.members.hasAll(request.resource.data.members)
+        && (me() == resource.data.owner
+              ? resource.data.owner in request.resource.data.members
+              : request.resource.data.members == resource.data.members.removeAll([me()]));
+      allow delete: if member() && resource.data.owner == me();
+      match /rec/{uid} {
+        allow read: if member() && me() in pgMembers(gid);
+        allow write: if false;
+      }
+      match /msgs/{m} {
+        allow read: if member() && me() in pgMembers(gid);
+        allow create: if member() && siteOpen() && teen() && me() in pgMembers(gid)
+          && exists(/databases/$(database)/documents/chatOk/$(me()))
+          && request.resource.data.keys().hasOnly(['from', 'text', 'at'])
+          && request.resource.data.from == me()
+          && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 200
+          && !request.resource.data.text.lower().matches('.*(https?://|www[.]|discord|[a-z0-9-][.](com|net|org|gg|io|ly|me|tv|xyz|app)).*')
+          && request.resource.data.at == request.time
+          && existsAfter(/databases/$(database)/documents/gcLast/$(me()))
+          && getAfter(/databases/$(database)/documents/gcLast/$(me())).data.at == request.time;
+        allow delete: if member() && (resource.data.from == me() || isMod());
+        allow update: if false;
+      }
+    }
+    match /pgcodes/{code} {
+      allow get: if member();
+      allow create: if member() && siteOpen() && code.matches('^[a-z0-9]{10}$')
+        && request.resource.data.keys().hasOnly(['gid', 'name', 'owner'])
+        && request.resource.data.owner == me()
+        && request.resource.data.name is string && request.resource.data.name.size() <= 30
+        && getAfter(/databases/$(database)/documents/pickgroups/$(request.resource.data.gid)).data.owner == me()
+        && getAfter(/databases/$(database)/documents/pickgroups/$(request.resource.data.gid)).data.code == code;
+      allow delete: if member() && resource.data.owner == me();
+    }
     match /reports/{id} {
       allow create: if member() && request.resource.data.from == me()   // reports always work, even in read-only
         && request.resource.data.keys().hasOnly(['from', 'about', 'chat', 'text', 'reason', 'at'])

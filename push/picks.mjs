@@ -101,6 +101,31 @@ export async function picksTick(db, admin) {
 }
 
 const settled = new Set();
+// Pick'em groups: each member's wins and losses since they joined, plus this week's (weeks start Monday, US Eastern).
+// pickgroups/{gid}/rec/{uid} = { w, l, wk, ww, wl }. Ties don't count.
+export function weekId(d = new Date()) {
+  const et = new Date(d.toLocaleString("en-US", { timeZone: "America/New_York" }));
+  et.setDate(et.getDate() - ((et.getDay() + 6) % 7));
+  return et.getFullYear() + "-" + String(et.getMonth() + 1).padStart(2, "0") + "-" + String(et.getDate()).padStart(2, "0");
+}
+async function groupRecords(db, picks, winner) {
+  if (winner === "tie") return;
+  const res = {}; picks.forEach((p) => { res[p.uid] = p.side === winner; });
+  const uids = Object.keys(res); if (!uids.length) return;
+  const wk = weekId(), groups = new Map();
+  for (let i = 0; i < uids.length; i += 30) {
+    const s = await db.collection("pickgroups").where("members", "array-contains-any", uids.slice(i, i + 30)).select("members").get();
+    s.docs.forEach((g) => groups.set(g.id, g.get("members") || []));
+  }
+  for (const [gid, members] of groups) {
+    for (const uid of members.filter((u) => u in res)) {
+      const ref = db.doc("pickgroups/" + gid + "/rec/" + uid), r = (await ref.get().catch(() => null))?.data() || {};
+      const same = r.wk === wk, won = res[uid];
+      await ref.set({ w: (r.w || 0) + (won ? 1 : 0), l: (r.l || 0) + (won ? 0 : 1), wk, ww: (same ? r.ww || 0 : 0) + (won ? 1 : 0), wl: (same ? r.wl || 0 : 0) + (won ? 0 : 1), at: Date.now() });
+    }
+  }
+}
+
 export async function settle(db, admin, docId, winner, rewards) {
   if (settled.has(docId)) return;
   const FV = admin.firestore.FieldValue;
@@ -126,6 +151,7 @@ export async function settle(db, admin, docId, winner, rewards) {
     }
     try { await batch.commit(); } catch (e) { console.log("settle batch failed", docId, e.message); return; }
   }
+  await groupRecords(db, open.map((p) => p.data()), winner).catch((e) => console.log("pick'em groups error", e.message));
   await db.collection("games").doc(docId).set({ settled: true, settledAt: FV.serverTimestamp() }, { merge: true });
   settled.add(docId);
   if (open.length) console.log("settled", docId, open.length, "picks");
