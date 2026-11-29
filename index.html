@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- Scoreline version: bump on each release (major.minor); apps take it too. Build is bumped on every push. -->
   <meta name="version" content="2.0" />
-  <meta name="build" content="1795932068" />
+  <meta name="build" content="1795932214" />
   <!-- Security: scripts only from Scoreline itself and Google/Firebase (sign-in); no plugins; links can't change where
        the page loads from or where forms send; http images/requests are upgraded to https. Data feeds stay open (connect). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'self' https://cadensauce.github.io; form-action 'self'; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: ipc: http://ipc.localhost; upgrade-insecure-requests" />
@@ -7339,32 +7339,41 @@
         (champT ? '<div class="br-champ">🎉 Your champion: <b>' + esc(champT.team?.displayName || "") + "</b></div>" : "");
     }
     // 📸 My bracket as a picture (PNG to save, or straight into a chat): your champion on top, then each conference
-    // round by round like a real bracket, then the final. Team colours, no logos (logo images can't be drawn into a card).
-    function brImage(lg, season, confs) {
+    // round by round like a real bracket, then the final. Team logos (the dark-background versions, as in the app); a logo
+    // that doesn't load in time is simply left out.
+    async function brImage(lg, season, confs) {
       const data = myBr(lg, season), picks = data.picks, list = confs.filter((c) => c.all?.length).slice(0, 2);
       const teamOf = (c, seed) => { const id = seed && data.seeds[c.name]?.[seed]; return id ? c.all.find((t) => t.id === String(id)) : null; };
+      const logos = new Map(), mine = list.flatMap((c) => Object.values(data.seeds[c.name] || {}).map((id) => c.all.find((t) => t.id === String(id)))).filter(Boolean);
+      await Promise.all(mine.map((t) => new Promise((done) => {
+        const L = t.team?.logos || [], u = safeLogo((L.find((l) => (l.rel || []).includes("dark")) || L[0])?.href);
+        if (!u) return done();
+        const im = new Image(); im.crossOrigin = "anonymous";   // allowed by the logo server, so the card can still be saved
+        im.onload = () => { logos.set(t.id, im); done(); }; im.onerror = () => done(); setTimeout(done, 4000);
+        im.src = u + (u.includes("?") ? "&" : "?") + "card=1";   // its own copy, not the page's (which wasn't loaded for drawing)
+      })));
       const byes = lg === "nfl" ? [1] : lg === "mlb" ? [1, 2] : [];
       const W = 1080, pad = 70, gap = 22, colW = (W - pad * 2 - gap * 2) / 3, rowH = 54, boxH = rowH * 2 + 12, byeH = rowH + 12, boxGap = 18;
       const plans = list.map((c) => brPlan(lg, (r, i) => picks[c.name + "|" + r + "|" + i]));
       const colH = (p, r) => (r === 0 ? byes.length * (byeH + boxGap) : 0) + p[r].length * (boxH + boxGap) - boxGap;
       const blockH = Math.max(...plans.map((p) => Math.max(colH(p, 0), colH(p, 1), colH(p, 2))));
-      const H = 330 + list.length * (166 + blockH) + 30 + boxH + 190;
+      const TOP = 390, H = TOP + list.length * (166 + blockH) + 30 + boxH + 190;
       const c = document.createElement("canvas"); c.width = W; c.height = H;
       const ctx = c.getContext("2d"), font = getComputedStyle(document.body).fontFamily || "system-ui, sans-serif";
       const fit = (s, maxW) => { s = String(s || ""); if (maxW <= 0) return ""; if (ctx.measureText(s).width <= maxW) return s; while (s && ctx.measureText(s + "…").width > maxW) s = s.slice(0, -1); return s ? s + "…" : ""; };
-      const colour = (t) => (/^[0-9a-f]{6}$/i.test(t?.team?.color || "") ? "#" + t.team.color : "#55555c");
+      const logo = (t, x, y, s) => { const im = logos.get(t?.id); if (im) ctx.drawImage(im, x, y, s, s); else { ctx.fillStyle = "#2c2c33"; ctx.beginPath(); ctx.roundRect(x + s * 0.2, y + s * 0.2, s * 0.6, s * 0.6, s * 0.3); ctx.fill(); } };
       const box = (x, y, w, h) => { ctx.fillStyle = "#1f1f24"; ctx.beginPath(); ctx.roundRect(x, y, w, h, 18); ctx.fill(); };
-      // One team line: seed, colour bar, abbreviation, short name; ✓ for your pick, faded for the team you knocked out.
+      // One team line: seed, logo, abbreviation, short name; ✓ for your pick, faded for the team you knocked out.
       const team = (cf, seed, x, y, w, st, right = 0) => {
         const t = teamOf(cf, seed);
         ctx.textAlign = "right"; ctx.fillStyle = "#7d7d86"; ctx.font = "700 24px " + font; ctx.fillText(seed ? String(seed) : "", x + 36, y + 36); ctx.textAlign = "left";
         if (!t) { ctx.fillStyle = "#55555c"; ctx.font = "600 26px " + font; ctx.fillText("TBD", x + 68, y + 36); return; }
         ctx.globalAlpha = st === "lost" ? 0.38 : 1;
-        ctx.fillStyle = colour(t); ctx.beginPath(); ctx.roundRect(x + 48, y + 12, 8, 30, 4); ctx.fill();
+        logo(t, x + 46, y + 9, 34);
         const ab = t.team?.abbreviation || "";
-        ctx.fillStyle = "#f2f2f4"; ctx.font = (st === "won" ? "800" : "700") + " 30px " + font; ctx.fillText(ab, x + 68, y + 37);
+        ctx.fillStyle = "#f2f2f4"; ctx.font = (st === "won" ? "800" : "700") + " 30px " + font; ctx.fillText(ab, x + 90, y + 37);
         const aw = ctx.measureText(ab).width;
-        ctx.fillStyle = "#9a9aa3"; ctx.font = "500 24px " + font; ctx.fillText(fit(t.team?.shortDisplayName || "", w - 68 - aw - 12 - (st === "won" ? 46 : 14) - right), x + 68 + aw + 12, y + 36);
+        ctx.fillStyle = "#9a9aa3"; ctx.font = "500 24px " + font; ctx.fillText(fit(t.team?.shortDisplayName || "", w - 90 - aw - 10 - (st === "won" ? 46 : 14) - right), x + 90 + aw + 10, y + 36);
         if (st === "won") { ctx.fillStyle = "#f2f2f4"; ctx.font = "800 28px " + font; ctx.textAlign = "right"; ctx.fillText("✓", x + w - 18, y + 37); ctx.textAlign = "left"; }
         ctx.globalAlpha = 1;
       };
@@ -7375,14 +7384,14 @@
       ctx.fillStyle = "#9a9aa3"; ctx.font = "700 32px " + font;
       ctx.fillText(("My " + seasonName(lg, season) + " " + (LEAGUES[lg]?.short || lg.toUpperCase()) + " bracket").toUpperCase(), pad, y);
       const fin = picks.final, champC = list.find((x) => x.name === fin), champ = champC && teamOf(champC, picks[champC.name + "|2|0"]);
-      y += 86;
+      y += 96;
       if (champ) {
-        ctx.fillStyle = colour(champ); ctx.beginPath(); ctx.roundRect(pad, y - 54, 14, 64, 7); ctx.fill();
-        ctx.fillStyle = "#f2f2f4"; ctx.font = "800 66px " + font; ctx.fillText(fit(champ.team?.displayName || "", W - pad * 2 - 36), pad + 36, y);
+        logo(champ, pad, y - 66, 112);
+        ctx.fillStyle = "#f2f2f4"; ctx.font = "800 64px " + font; ctx.fillText(fit(champ.team?.displayName || "", W - pad * 2 - 136), pad + 136, y);
       } else { ctx.fillStyle = "#f2f2f4"; ctx.font = "800 58px " + font; ctx.fillText("Champion not picked yet", pad, y); }
       ctx.fillStyle = "#9a9aa3"; ctx.font = "600 30px " + font;
-      ctx.fillText(champ ? "My " + (FINAL_NAME[lg] || "final") + " champion" : "Pick every game to crown one", pad + (champ ? 36 : 0), y + 50);
-      y = 330;
+      ctx.fillText(champ ? "My " + (FINAL_NAME[lg] || "final") + " champion 🏆" : "Pick every game to crown one", pad + (champ ? 136 : 0), y + 48);
+      y = TOP;
       // Each conference: three columns (first round, second round, conference final), centred like a bracket.
       list.forEach((cf, ci) => {
         const p = plans[ci], w = (r, i) => picks[cf.name + "|" + r + "|" + i];
@@ -7419,7 +7428,8 @@
       const lg = v.el.dataset.lg, season = v.brSeason, data = myBr(lg, season);
       if (img) {
         if (!Object.values(data.seeds).some((x) => x && Object.keys(x).length)) return toast("Add your seeds first, then save or send it.");
-        return rcShare(brImage(lg, season, v.brConfs || []), "my-" + lg + "-bracket-" + season + ".png", "My " + (LEAGUES[lg]?.short || "") + " bracket", "My bracket");
+        toast("Making your picture…");
+        return rcShare(await brImage(lg, season, v.brConfs || []), "my-" + lg + "-bracket-" + season + ".png", "My " + (LEAGUES[lg]?.short || "") + " bracket", "My bracket");
       }
       if (rs) { saveMyBr(lg, season, { seeds: {}, picks: {} }); buzz(8); return drawBracket(v, lg); }
       if (fill) { (v.brConfs || []).forEach((c) => { data.seeds[c.name] = Object.fromEntries(c.teams.filter((t) => t.seed <= (SEEDS_N[lg] || 7)).map((t) => [t.seed, t.id])); }); data.picks = {}; saveMyBr(lg, season, data); buzz(8); return drawBracket(v, lg); }
@@ -8237,6 +8247,6 @@
     if (store.get("afterReload", "") === "dev") { store.set("afterReload", ""); state.tab = "you"; render(); setTimeout(openDev, 700); }   // after Stop (View site as): back to Dev tools
   </script>
   <script src="models/wp.js" defer></script>
-  <script type="module" src="account.js?v=1795932068"></script>
+  <script type="module" src="account.js?v=1795932214"></script>
 </body>
 </html>
