@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- Scoreline version: bump on each release (major.minor); apps take it too. Build is bumped on every push. -->
   <meta name="version" content="2.0" />
-  <meta name="build" content="1795977893" />
+  <meta name="build" content="1795978257" />
   <!-- Security: scripts only from Scoreline itself and Google/Firebase (sign-in); no plugins; links can't change where
        the page loads from or where forms send; http images/requests are upgraded to https. Data feeds stay open (connect). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'self' https://cadensauce.github.io; form-action 'self'; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: ipc: http://ipc.localhost; upgrade-insecure-requests" />
@@ -785,6 +785,29 @@
     .tour-dots { display: flex; gap: 5px; margin-bottom: 10px; } .tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--panel-3); } .tour-dots i.on { background: var(--text); width: 16px; border-radius: 3px; }
     .tour-acts { display: flex; justify-content: space-between; } .tour-acts button { border: 0; border-radius: 999px; padding: 9px 16px; font: 600 13.5px Inter, sans-serif; cursor: pointer; }
     .tour-skip { background: none; color: var(--muted); } .tour-next { background: var(--text); color: var(--bg); }
+    /* First-open setup (pick sports and teams): full screen on phones, a centred card on bigger screens */
+    .setup { position: fixed; inset: 0; z-index: 10060; display: grid; place-items: center; background: rgba(0,0,0,.62); font: 16px/1.5 var(--display); color: var(--text); -webkit-font-smoothing: antialiased; animation: fadein .25s ease both; } .setup.out { opacity: 0; transition: opacity .25s; }
+    .su-card { width: min(460px, 100vw); height: min(720px, 100dvh); display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; box-shadow: 0 16px 48px rgba(0,0,0,.5); }
+    @media (max-width: 720px) { .su-card { width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
+    .su-body { flex: 1; overflow-y: auto; padding: max(22px, env(safe-area-inset-top)) 18px 14px; overscroll-behavior: contain; }
+    .su-body h2 { margin: 4px 0 6px; font-size: 24px; letter-spacing: -.01em; } .su-sub { margin: 0 0 16px; color: var(--muted); font-size: 14.5px; }
+    .su-foot { display: flex; justify-content: space-between; gap: 10px; padding: 12px 18px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+    .su-foot button { border: 0; border-radius: 999px; padding: 12px 20px; min-height: 46px; font: 600 15px var(--display); cursor: pointer; } .su-skip { background: none; color: var(--muted); } .su-next { background: var(--text); color: var(--bg); }
+    .su-sports { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .su-sport { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 12px 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 600 14.5px/1.25 var(--display); text-align: left; cursor: pointer; }
+    .su-sport svg, .su-f1 svg { width: 22px; height: 22px; flex: none; } .su-sport span { flex: 1; } .su-sport.on { border-color: var(--text); background: var(--panel-2); } .su-sport.on::after { content: "✓"; font-weight: 800; }
+    .su-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 10px; } .su-chips::-webkit-scrollbar { display: none; }
+    .su-chips button { flex: none; border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 999px; padding: 7px 13px; min-height: 36px; font: 600 13.5px var(--display); cursor: pointer; } .su-chips button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+    .su-search { width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 400 16px var(--display); }
+    .su-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .su-msg { grid-column: 1 / -1; font-size: 14px; }
+    .su-team { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 50px; padding: 8px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 600 13.5px/1.25 var(--display); text-align: left; cursor: pointer; }
+    .su-team img { width: 26px; height: 26px; object-fit: contain; flex: none; } .su-dot { width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--panel-3); }
+    .su-team span { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .su-team i { font-style: normal; color: var(--faint); font-size: 16px; } .su-team.on { border-color: var(--text); background: var(--panel-2); } .su-team.on i { color: var(--gold); }
+    .su-f1 { width: 100%; margin-bottom: 12px; }
+    .su-big { font-size: 64px; text-align: center; margin: 30px 0; }
+    .su-where { display: grid; gap: 8px; } .su-wt { font-size: 14px; color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+    .su-where div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--panel); font-size: 14px; } .su-where div b { font-weight: 600; } .su-where div span { color: var(--muted); text-align: right; }
     .f-disc { margin-top: 6px; font-size: 10.5px; line-height: 1.45; color: var(--faint); text-align: center; }
     .f-src { margin-top: 8px; font-size: 11px; line-height: 1.45; color: var(--muted); text-align: center; } .f-src b { color: var(--text); font-weight: 600; }
     /* Heat map: legend, spacing, small team-colour accents */
@@ -6736,7 +6759,7 @@
           '<div class="opt nteam" role="button" tabindex="0" data-open-dev hidden><span><b>Developer tools</b><small>Only shown to the Scoreline team</small></span><span class="chev">›</span></div>' +
         "</div>" +
         '<div class="panel" style="margin-top:10px">' +
-        '<button type="button" class="opt ' + (DUMMY ? "on" : "") + '" data-dummy><span><b>Dummy Mode</b><small>Explains terms, stats and rules as you go, for every sport. Tap anything with an ⓘ.</small></span><i class="switch"></i></button><button type="button" class="opt" data-tour><span><b>Replay the tour</b><small>The quick walkthrough new visitors see</small></span><span class="chev">›</span></button><div data-marks-row></div></div>';
+        '<button type="button" class="opt ' + (DUMMY ? "on" : "") + '" data-dummy><span><b>Dummy Mode</b><small>Explains terms, stats and rules as you go, for every sport. Tap anything with an ⓘ.</small></span><i class="switch"></i></button><button type="button" class="opt" data-setup><span><b>Pick my teams</b><small>Your sports and teams in one place. Handy when switching from ESPN or Real</small></span><span class="chev">›</span></button><button type="button" class="opt" data-tour><span><b>Replay the tour</b><small>The quick walkthrough new visitors see</small></span><span class="chev">›</span></button><div data-marks-row></div></div>';
       h += '<div class="section-title"><b>About</b></div><div class="panel about"><div class="opt"><span><b>Version ' + esc(versionText()) + '</b><small id="appVer">Updated ' + esc(builtOn()) + '</small></span></div><button type="button" class="opt" data-terms><span><b>Terms of Service</b><small>Rules for Picks and Marks, and using Scoreline</small></span><span class="chev">›</span></button><details class="legal"><summary>Data sources and legal</summary>' + document.querySelector("footer").innerHTML + "</details></div>";
       if (TAURI?.app?.getVersion) TAURI.app.getVersion().then((v) => { const el = document.getElementById("appVer"); if (el) el.textContent = "Updated " + builtOn() + " · app " + v; }).catch(() => {});
       // Many things ask for a redraw (sign-in finishing, settings syncing, the 2-minute refresh). If the page would come out
@@ -7801,6 +7824,104 @@
     }
     new MutationObserver(() => { if (DUMMY && !dmQ) dmQ = requestAnimationFrame(dmFill); }).observe(document.body, { childList: true, subtree: true });
 
+    /* ---------- First open: pick your sports, then your teams (about 20 seconds), then alerts on phones ----------
+       Favourites can't be copied out of ESPN or Real, so this makes picking them again quick: every team with its logo
+       and a search box. Reopen any time from You → Pick my teams. */
+    function startSetup() {
+      document.querySelector(".setup")?.remove();
+      const o = document.createElement("div");
+      o.className = "setup"; o.setAttribute("role", "dialog"); o.setAttribute("aria-label", "Set up Scoreline");
+      document.documentElement.appendChild(o);
+      let step = 0, cur = "", q = "";
+      const sports = pins().slice(), uid = (lg, id) => LG_UID[lg] + "~t:" + id;
+      const teamSports = () => ALL_SPORTS.filter((k) => k !== "f1" && sports.includes(k));
+      const nTeams = () => [...state.favs].filter((k) => k !== "f1").length;
+      const steps = canPush() ? 4 : 3, dot = () => (step === 3 && !canPush() ? 2 : step);
+      const end = (tour) => {
+        store.set("setupDone", 1); store.set("toured", 1);
+        store.set("pins", ALL_SPORTS.filter((x) => sports.includes(x))); store.set("shell:home", "");
+        o.classList.add("out"); setTimeout(() => o.remove(), 250);
+        state.tab = "home"; window.scrollTo(0, 0); renderTabs(); render(false);
+        window.scorelineSettingsChanged?.(); if (alertsOn) pushSync().catch(() => {});
+        if (tour) setTimeout(startTour, 900);
+      };
+      const toggle = (k, name) => {
+        state.favs.has(k) ? state.favs.delete(k) : state.favs.add(k);
+        store.set("favs", [...state.favs]);
+        if (name) { teamNames[k] = name; store.set("favNames", teamNames); }
+        buzz(8);
+      };
+      const nextLabel = () => { const n = nTeams(); return n ? "Next (" + n + " team" + (n > 1 ? "s" : "") + ")" : "Next"; };
+      const card = (title, sub, body, back, backLabel, next, nextText) =>
+        '<div class="su-card"><div class="su-body"><div class="tour-dots">' + Array.from({ length: steps }, (_, k) => "<i" + (k === dot() ? ' class="on"' : "") + "></i>").join("") + "</div>" +
+        "<h2>" + esc(title) + '</h2><p class="su-sub">' + esc(sub) + "</p>" + body + "</div>" +
+        '<div class="su-foot"><button type="button" class="su-skip" data-su="' + back + '">' + esc(backLabel) + '</button><button type="button" class="su-next" data-su="' + next + '">' + esc(nextText) + "</button></div></div>";
+      async function teamsHtml() {
+        if (!cur) return "";
+        const list = await teamList(cur).catch(() => []), s = q.trim().toLowerCase();
+        if (!list.length) return '<p class="muted su-msg">Couldn’t load the teams. Check your connection and try again.</p>';
+        const shown = list.filter((t) => !s || [t.name, t.abbr, t.loc, t.nick].some((x) => String(x || "").toLowerCase().includes(s)))
+          .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+        if (!shown.length) return '<p class="muted su-msg">No team matches “' + esc(q) + '”.</p>';
+        return shown.map((t) => { const k = uid(cur, t.id), on = state.favs.has(k);
+          return '<button type="button" class="su-team' + (on ? " on" : "") + '" data-su-team="' + esc(k) + '" data-n="' + esc(t.name || "") + '" aria-pressed="' + on + '">' +
+            (t.logo ? '<img src="' + esc(smallLogo(t.logo, 64)) + '" alt="" loading="lazy">' : '<span class="su-dot"></span>') + "<span>" + esc(t.name || "") + "</span><i>" + (on ? "★" : "☆") + "</i></button>"; }).join("");
+      }
+      async function show() {
+        if (step === 0) {
+          o.innerHTML = card("Welcome to Scoreline 👋", "Pick your sports, then your teams. It takes about 20 seconds.",
+            '<div class="su-sports">' + ALL_SPORTS.map((k) => '<button type="button" class="su-sport' + (sports.includes(k) ? " on" : "") + '" data-su-sport="' + k + '" aria-pressed="' + sports.includes(k) + '">' + (ICONS[k] || "") + "<span>" + esc(SPORT_NAMES[k] || k) + "</span></button>").join("") + "</div>",
+            "skip", "Skip", "next", "Next");
+        } else if (step === 1) {
+          const ts = teamSports(); if (!ts.includes(cur)) cur = ts[0] || "";
+          const f1 = sports.includes("f1") ? '<button type="button" class="su-team su-f1' + (state.favs.has("f1") ? " on" : "") + '" data-su-team="f1" data-n="Formula 1">' + (ICONS.f1 || "") + "<span>Follow Formula 1</span><i>" + (state.favs.has("f1") ? "★" : "☆") + "</i></button>" : "";
+          o.innerHTML = card("Pick your teams", "Coming from ESPN or Real? Tap the same teams you follow there. They can’t be copied over automatically, so this is the quick way.",
+            f1 + (ts.length ? (ts.length > 1 ? '<div class="su-chips">' + ts.map((k) => '<button type="button" class="' + (k === cur ? "on" : "") + '" data-su-lg="' + k + '">' + esc(SPORT_NAMES[k]) + "</button>").join("") + "</div>" : "") +
+              '<input class="su-search" type="search" data-su-q placeholder="Search ' + esc(SPORT_NAMES[cur] || "") + ' teams" autocomplete="off" value="' + esc(q) + '"><div class="su-list" data-su-list><div class="skel" style="height:240px;grid-column:1/-1"></div></div>' : ""),
+            "back", "Back", "next", nextLabel());
+          const box = o.querySelector("[data-su-list]"); if (box) box.innerHTML = await teamsHtml();
+        } else if (step === 2) {
+          o.innerHTML = card("Get alerts for your teams?", "Game start, scores and the final for the teams you follow. Quiet hours keep nights silent. Change it any time in You → Alerts.",
+            '<div class="su-big" aria-hidden="true">🔔</div>', "next", "Not now", "alerts", alertsOn ? "Next" : "Turn on alerts");
+        } else {
+          const where = [["Scores and your teams", "Home, your teams on top"], ["Favourites", "Tap ☆ on any team"], ["Game details and stats", "Tap any game"], ["Pick’em and fantasy", "Fantasy tab, picks on Home"], ["Chat with friends", "💬 at the top"]];
+          if (canPush()) where.splice(3, 0, ["Alerts", "You → Alerts"]);
+          o.innerHTML = card("You’re all set ✅", nTeams() || state.favs.has("f1") ? "Your teams are at the top of Home." : "Tap ☆ on any team later to follow it.",
+            '<div class="su-where"><b class="su-wt">Coming from ESPN or Real? Here’s where things are:</b>' + where.map(([a, b]) => "<div><b>" + esc(a) + "</b><span>" + esc(b) + "</span></div>").join("") + "</div>",
+            "tour", "Show me around", "done", "Start");
+        }
+      }
+      o.addEventListener("click", async (e) => {
+        const sp = e.target.closest("[data-su-sport]");
+        if (sp) { const k = sp.dataset.suSport, i = sports.indexOf(k); if (i >= 0) { if (sports.length > 1) sports.splice(i, 1); else toast("Keep at least one sport."); } else sports.push(k); buzz(8); return show(); }
+        const lg = e.target.closest("[data-su-lg]");
+        if (lg) { cur = lg.dataset.suLg; q = ""; buzz(8); return show(); }
+        const tm = e.target.closest("[data-su-team]");
+        if (tm) {
+          toggle(tm.dataset.suTeam, tm.dataset.n);
+          const on = state.favs.has(tm.dataset.suTeam); tm.classList.toggle("on", on); tm.setAttribute("aria-pressed", on); tm.querySelector("i").textContent = on ? "★" : "☆";
+          const nx = o.querySelector('[data-su="next"]'); if (nx && step === 1) nx.textContent = nextLabel();
+          return;
+        }
+        const a = e.target.closest("[data-su]")?.dataset.su; if (!a) return;
+        buzz(8);
+        if (a === "skip") return end(false);
+        if (a === "back") { step = Math.max(0, step - 1); return show(); }
+        if (a === "next") { step++; if (step === 2 && !canPush()) step = 3; return show(); }
+        if (a === "alerts") { if (!alertsOn) await setAlerts(true).catch(() => {}); step = 3; return show(); }
+        if (a === "tour") return end(true);
+        if (a === "done") return end(false);
+      });
+      let qt = 0;
+      o.addEventListener("input", (e) => {
+        if (!e.target.matches("[data-su-q]")) return;
+        q = e.target.value; clearTimeout(qt);
+        qt = setTimeout(async () => { const box = o.querySelector("[data-su-list]"); if (box) box.innerHTML = await teamsHtml(); }, 120);
+      });
+      show();
+    }
+    document.addEventListener("click", (e) => { if (e.target.closest("[data-setup]")) startSetup(); });
+
     /* ---------- first-time tour (shows once for new visitors; replay from You -> About) ---------- */
     const TOUR = [
       { t: "Welcome to Scoreline 👋", d: "Live scores and game details for the NFL, NBA, MLB, F1 and college football and basketball. This quick tour takes 20 seconds.", sel: null },
@@ -7832,7 +7953,8 @@
     document.addEventListener("click", (e) => { if (!e.target.closest("[data-tour]")) return; if (state.tab !== "home") { state.tab = "home"; window.scrollTo(0, 0); render(false); setTimeout(startTour, 900); } else startTour(); });
     // First visit (no saved "toured" flag): start once the first screen has data.
     if (!store.get("toured", 0) && !/[?&]notour/.test(location.search) && !navigator.webdriver) setTimeout(function wait(n) {
-      if (vis("#main [data-ev]") || n > 20) startTour(); else setTimeout(() => wait(n + 1), 500);
+      // New here with no teams yet: the quick "pick your teams" setup instead of the tour (the tour is one tap away at its end).
+      if (vis("#main [data-ev]") || n > 20) (state.favs.size || store.get("setupDone", 0) ? startTour() : startSetup()); else setTimeout(() => wait(n + 1), 500);
     }, 1200, 0);
 
     /* ---------- gestures: swipe a sheet down to close, swipe sideways to change tabs ---------- */
@@ -8269,6 +8391,6 @@
     if (store.get("afterReload", "") === "dev") { store.set("afterReload", ""); state.tab = "you"; render(); setTimeout(openDev, 700); }   // after Stop (View site as): back to Dev tools
   </script>
   <script src="models/wp.js" defer></script>
-  <script type="module" src="account.js?v=1795977893"></script>
+  <script type="module" src="account.js?v=1795978257"></script>
 </body>
 </html>
