@@ -1369,7 +1369,6 @@ window.scorelineMod = {
    reactions/{item} = { c: { fire: 12, ... } } and reactions/{item}/by/{uid} = { m: ["fire", "lol"] } (yours; several allowed), changed together in one
    transaction; the rules check the counts only move by your own change. */
 const RX = [["fire", "🔥"], ["lol", "😂"], ["wow", "😮"], ["cry", "😭"], ["goat", "🐐"], ["eyes", "👀"]];
-const RXE = Object.fromEntries(RX);
 const rxState = {};
 const rxMine = (d) => (Array.isArray(d?.m) ? d.m : d?.e ? [d.e] : []);   // your reactions (several allowed; older docs held one)
 async function rxLoad(item) {
