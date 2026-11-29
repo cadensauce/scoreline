@@ -1191,6 +1191,44 @@ window.scorelinePicks = {
   },
 };
 
+/* ---------- Pick'em groups: friends compare picks, joined with an invite link (#pg=<code>). The push worker adds each
+   member's wins and losses (pickgroups/{gid}/rec/{uid}) when games end; picks themselves stay private. ---------- */
+const pgId = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+window.scorelinePickGroups = {
+  ready: () => pickReady(),
+  me: () => user?.uid || "",
+  async mine() {
+    await startFirebase(); if (!pickReady()) return [];
+    const r = await fb.getDocs(fb.query(fb.collection(db, "pickgroups"), fb.where("members", "array-contains", user.uid))).catch(() => null);
+    return (r?.docs || []).map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  },
+  async get(gid) { const d = await fb.getDoc(fb.doc(db, "pickgroups", gid)).catch(() => null); return d?.exists() ? { id: d.id, ...d.data() } : null; },
+  async create(name) {
+    const gid = pgId(12), code = pgId(10), b = fb.writeBatch(db), at = fb.serverTimestamp();
+    b.set(fb.doc(db, "pickgroups", gid), { name, owner: user.uid, members: [user.uid], code, createdAt: at, updatedAt: at });
+    b.set(fb.doc(db, "pgcodes", code), { gid, name, owner: user.uid });
+    await b.commit();
+    return gid;
+  },
+  async lookup(code) { await startFirebase(); const d = await fb.getDoc(fb.doc(db, "pgcodes", code)).catch(() => null); return d?.exists() ? d.data() : null; },
+  async join(code) {
+    const c = await this.lookup(code); if (!c) throw new Error("gone");
+    const g = await this.get(c.gid); if (g) return c.gid;   // already in it (only members can read a group)
+    const ref = fb.doc(db, "pickgroups", c.gid);
+    // Not a member yet, so we can't read the member list: add ourselves with arrayUnion and prove the code.
+    await fb.updateDoc(ref, { members: fb.arrayUnion(user.uid), joined: code + ":" + user.uid, updatedAt: fb.serverTimestamp() });
+    return c.gid;
+  },
+  leave: (g) => fb.updateDoc(fb.doc(db, "pickgroups", g.id), { members: g.members.filter((x) => x !== user.uid), updatedAt: fb.serverTimestamp() }),
+  remove: (g, uid) => fb.updateDoc(fb.doc(db, "pickgroups", g.id), { members: g.members.filter((x) => x !== uid), updatedAt: fb.serverTimestamp() }),
+  async del(g) { const b = fb.writeBatch(db); b.delete(fb.doc(db, "pickgroups", g.id)); b.delete(fb.doc(db, "pgcodes", g.code)); await b.commit(); },
+  async records(gid) {
+    const r = await fb.getDocs(fb.collection(db, "pickgroups", gid, "rec")).catch(() => null);
+    return Object.fromEntries((r?.docs || []).map((d) => [d.id, d.data()]));
+  },
+  name: (uid) => nameOf(uid),
+};
+
 /* ---------- Season leagues with friends (leagues/{id}): create, invite, join, snake draft, weekly starters.
    Every step is checked by the rules; the push worker scores the weeks. ---------- */
 const LEAGUE_ROSTER = { nfl: 8, cfb: 8, nba: 7, cbb: 7, mlb: 6, f1: 3 };
@@ -1528,8 +1566,10 @@ window.scorelineGameChat = {
   mount(el) {
     if (!el || el.dataset.gcOn) return; el.dataset.gcOn = "1";
     const gid = el.dataset.gamechat, open = el.dataset.open === "1";
-    el.innerHTML = '<div class="g-label">💬 Game chat</div><div class="gc-list" aria-live="polite"><p class="g-note">Loading…</p></div>' +
-      (open ? '<form class="gc-form" autocomplete="off"><input type="text" maxlength="200" placeholder="Say something about the game" aria-label="Message the game chat" enterkeyhint="send"><button type="submit" class="pill-btn">Send</button></form>'
+    // Also used for a pick'em group's chat: data-chatpath="pickgroups/<id>/msgs" (members only).
+    const path = el.dataset.chatpath ? el.dataset.chatpath.split("/") : ["gamechat", gid, "msgs"];
+    el.innerHTML = '<div class="g-label">' + esc(el.dataset.chatlabel || "💬 Game chat") + '</div><div class="gc-list" aria-live="polite"><p class="g-note">Loading…</p></div>' +
+      (open ? '<form class="gc-form" autocomplete="off"><input type="text" maxlength="200" placeholder="' + esc(el.dataset.chatph || "Say something about the game") + '" aria-label="Send a message" enterkeyhint="send"><button type="submit" class="pill-btn">Send</button></form>'
         : '<p class="g-note">Chat is closed for this game.</p>') +
       '<p class="g-note gc-rules">Be kind · no links or personal info · tap a message to report it.</p>';
     const list = el.querySelector(".gc-list");
@@ -1550,7 +1590,7 @@ window.scorelineGameChat = {
       if (FIREBASE_CONFIG) await Promise.race([authReady, new Promise((r) => setTimeout(r, 4000))]);
       if (!user) { stop(); el.innerHTML = '<div class="gc-mini"><span>💬 <b>Game chat</b> <small>Talk about it while it’s on</small></span><button type="button" class="pill-btn" data-pick-signin>Sign in</button></div>'; return; }   // signed out: one compact row, not a big empty block
       mod = ["owner", "mod"].includes(await roleOf(user.uid).catch(() => ""));
-      const q = fb.query(fb.collection(db, "gamechat", gid, "msgs"), fb.orderBy("at"), fb.limitToLast(60));
+      const q = fb.query(fb.collection(db, ...path), fb.orderBy("at"), fb.limitToLast(60));
       unsub = fb.onSnapshot(q, (snap) => { msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => m.text); draw(); },
         () => { list.innerHTML = '<p class="g-note">Game chat isn\'t available right now.</p>'; });
     })();
@@ -1559,7 +1599,7 @@ window.scorelineGameChat = {
       const mine = b.dataset.gcFrom === user.uid;
       if (mine || mod) {
         if (!confirm(mine ? "Delete your message?" : "Delete this message (Mod)?")) return;
-        try { await fb.deleteDoc(fb.doc(db, "gamechat", gid, "msgs", b.dataset.gcId)); } catch { toast("Couldn't delete it."); }
+        try { await fb.deleteDoc(fb.doc(db, ...path, b.dataset.gcId)); } catch { toast("Couldn't delete it."); }
         if (!mine && confirm("Report this person too?")) reportUser(b.dataset.gcFrom, ("g_" + gid).slice(0, 64));
         return;
       }
@@ -1573,7 +1613,7 @@ window.scorelineGameChat = {
       if (!(await ensureChatOk())) return;
       const batch = fb.writeBatch(db);
       batch.set(fb.doc(db, "gcLast", user.uid), { at: fb.serverTimestamp() });
-      batch.set(fb.doc(fb.collection(db, "gamechat", gid, "msgs")), { from: user.uid, text, at: fb.serverTimestamp() });
+      batch.set(fb.doc(fb.collection(db, ...path)), { from: user.uid, text, at: fb.serverTimestamp() });
       try { await batch.commit(); inp.value = ""; buzz(8); list.scrollTop = list.scrollHeight; }
       catch { toast("Couldn't send. Game chat needs the Terms agreed (13+), and one message every 5 seconds."); }
     });

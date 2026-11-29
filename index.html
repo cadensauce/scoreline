@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- Scoreline version: bump on each release (major.minor); apps take it too. Build is bumped on every push. -->
   <meta name="version" content="2.0" />
-  <meta name="build" content="1795978257" />
+  <meta name="build" content="1795979573" />
   <!-- Security: scripts only from Scoreline itself and Google/Firebase (sign-in); no plugins; links can't change where
        the page loads from or where forms send; http images/requests are upgraded to https. Data feeds stay open (connect). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'self' https://cadensauce.github.io; form-action 'self'; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: ipc: http://ipc.localhost; upgrade-insecure-requests" />
@@ -548,6 +548,16 @@
     .qotd p { position: relative; margin: 0 0 12px; font: 600 17px/1.42 var(--display); letter-spacing: -.005em; color: var(--text); text-wrap: pretty; }
     .qotd-a { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); } .qotd-a::before { content: ""; width: 18px; height: 1.5px; background: currentColor; opacity: .6; }
     .hp-row { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; margin-bottom: 8px; scrollbar-width: none; } .hp-row::-webkit-scrollbar { display: none; }
+    /* Pick'em groups */
+    .pg-empty { display: grid; gap: 8px; justify-items: start; } .pg-empty p { margin: 0; }
+    .pg-new { display: flex; gap: 8px; } .pg-new input { flex: 1; min-width: 0; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 400 16px var(--display); }
+    .pg-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; } .pg-invite small { font-size: 12.5px; }
+    .pg-board { display: grid; margin: 4px 0 8px; }
+    .pg-row { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 12px 2px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+    .pg-row.me { background: var(--glow); border-radius: 10px; } .pg-rk { color: var(--muted); font-weight: 800; text-align: center; }
+    .pg-you { font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 6px; margin-left: 4px; }
+    .pg-wl { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; } .pg-wl small { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+    .pg-foot { margin: 18px 0 6px; text-align: center; } .pg-foot .link-btn { color: var(--bad); }
     .hp-card { flex: none; width: 200px; scroll-snap-align: start; padding: 10px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); }
     .hp-top { display: flex; gap: 6px; width: 100%; border: 0; background: none; padding: 0 2px 8px; color: var(--muted); font: 600 11.5px Inter, sans-serif; text-align: left; cursor: pointer; } .hp-top span { color: var(--text); }
     .hp-card .pick-row { align-items: center; gap: 6px; } .hp-card .pick-btn { padding: 8px 4px; border-radius: 12px; } .hp-card .pick-btn b { font-size: 14px; } .hp-at { color: var(--muted); font-size: 12px; }
@@ -2467,7 +2477,7 @@
         return '<button type="button" class="pick-btn' + (picked[g.id] === sd ? " on" : "") + '" data-pick-side="' + sd + '"><b>' + esc(t.abbr || "") + "</b>" +
           (marks ? "<small>" + MARK_SVG(12) + " +" + r + "</small>" : "") + "</button>"; };
       const keepX = el.querySelector(".hp-row")?.scrollLeft || 0;   // keep the row where you slid it
-      hpHtml = '<div class="section-title"><b>Make your picks</b><span class="muted">' + done + " of " + list.length + " picked</span></div>" +
+      hpHtml = '<div class="section-title"><b>Make your picks</b><span class="muted">' + done + " of " + list.length + " picked</span><button class=\"see-all\" type=\"button\" data-pg-open>👥 Groups ›</button></div>" +
         '<div class="hp-row">' + list.map((g) => '<div class="hp-card"><button type="button" class="hp-top" data-game="' + esc(g.lg) + "|" + esc(g.eventId) + '"><span>' + esc(LEAGUES[g.lg]?.short || g.lg.toUpperCase()) + "</span>" + esc(when(g)) + "</button>" +
           '<div class="pick-row" data-gid="' + esc(g.id) + '">' + btn(g, "away") + '<span class="hp-at">@</span>' + btn(g, "home") + "</div></div>").join("") + "</div>";
       // Same games as on screen: swap only the cards that changed (a pick, the count), so the row never jumps or blinks.
@@ -3264,6 +3274,8 @@
     // Each page's address lives in its own history entry, so going back restores the one before.
     function markPage(k, lg, id) { try { history.replaceState(history.state, "", location.pathname + location.search + "#" + k + "=" + lg + "-" + id); } catch {} }
     function reopenFromAddress(hash = location.hash) {
+      const pg = /^#pg=([a-z0-9]{10})$/.exec(hash || "");   // a pick'em group invite link
+      if (pg) { try { history.replaceState(null, "", location.pathname + location.search); } catch {} store.set("pgJoin", pg[1]); store.set("pgJoinAt", Date.now()); setTimeout(() => pgJoinFlow(pg[1]), 400); return; }
       if (/^#c=/.test(hash || "")) { try { history.replaceState(null, "", location.pathname + location.search); } catch {} return openLink(hash); }   // a chat link (from a chat alert)
       const m = /^#([gptd])=([a-z0-9]+)-([0-9A-Za-z]+)$/.exec(hash || "");
       try { history.replaceState(null, "", location.pathname + location.search); } catch {}   // start clean; opening the page adds its entry again
@@ -6197,7 +6209,8 @@
       if (!FX.mode) {   // choose a mode
         h += '<div class="fx-modes">' +
           '<button type="button" class="fx-card" data-fx-mode="free"><span class="fx-tag">No currency</span><b>Free Fantasy</b><small>No Marks or any other currency. Just for fun and bragging rights. Open to everyone.</small></button>' +
-          '<button type="button" class="fx-card' + (lock ? " locked" : "") + '" data-fx-mode="marks"><span class="fx-tag">' + (lock ? "🔒 " : "") + "13+ · Terms</span><b>Marks Fantasy</b><small>Free to enter, never costs Marks. Finish higher to earn Marks." + (lock ? " <em>" + esc(lock[0]) + ".</em>" : "") + "</small></button></div>" +
+          '<button type="button" class="fx-card' + (lock ? " locked" : "") + '" data-fx-mode="marks"><span class="fx-tag">' + (lock ? "🔒 " : "") + "13+ · Terms</span><b>Marks Fantasy</b><small>Free to enter, never costs Marks. Finish higher to earn Marks." + (lock ? " <em>" + esc(lock[0]) + ".</em>" : "") + "</small></button>" +
+          '<button type="button" class="fx-card" data-pg-open><span class="fx-tag">With friends</span><b>👥 Pick&#39;em groups</b><small>Pick game winners with friends. Invite them with a link and see who picks best each week.</small></button></div>' +
           '<div class="terms-key fx-key">' + FX_NOTREAL + "</div>";
         main.innerHTML = h; return;
       }
@@ -7300,6 +7313,130 @@
       const id = s.closest("[data-idea]")?.dataset.idea, row = ideaRows.find((x) => x.id === id); if (!row) return;
       try { await window.scorelineIdeas.setStatus(id, s.value); row.status = s.value; buzz(8); toast("Marked " + (IDEA_STATUS[s.value] || "open")); } catch { toast("Only the Owner and Mods can do that."); }
     });
+    /* ---------- 👥 Pick'em groups: pick game winners with friends. Invite with a link (#pg=<code>); the leaderboard
+       shows each member's wins and losses since they joined (this week and overall), counted by the push worker when
+       games end. Everyone's picks stay private; the group only sees the record. Group chat for the banter. ---------- */
+    const PG = () => window.scorelinePickGroups;
+    const pgLink = (code) => "https://cadensauce.github.io/scoreline/#pg=" + code;
+    function pgWeek(d = new Date()) {   // weeks start Monday, US Eastern (same as the push worker)
+      const et = new Date(d.toLocaleString("en-US", { timeZone: "America/New_York" }));
+      et.setDate(et.getDate() - ((et.getDay() + 6) % 7));
+      return et.getFullYear() + "-" + String(et.getMonth() + 1).padStart(2, "0") + "-" + String(et.getDate()).padStart(2, "0");
+    }
+    const pgSignIn = (title, text) => '<div class="panel pg-empty"><b>' + esc(title) + '</b><p class="muted">' + esc(text) + '</p><button type="button" class="pill-btn tos-go" data-pick-signin>Sign in</button></div>';
+    async function openPickGroups() {
+      const v = { kind: "pickgroups", key: "pickgroups" };
+      if (!pushView(v)) return;
+      setBody(v, "Pick'em groups 👥", '<div data-pgs><div class="skel" style="height:160px"></div></div>');
+      drawPickGroups(v);
+    }
+    async function drawPickGroups(v) {
+      const box = v.el.querySelector("[data-pgs]"), G = PG(); if (!box) return;
+      const s = (await window.scorelinePicks?.status().catch(() => null)) || { signedIn: false };
+      if (!s.signedIn || !G?.ready()) { box.innerHTML = pgSignIn("Pick winners with your friends", "Make a group, send the link, and see who picks best each week. Sign in to start."); return; }
+      const list = await G.mine();
+      if (!box.isConnected) return;
+      box.innerHTML = '<p class="g-note">Everyone makes their own picks, on Home or on any game. Your group shows who’s best this week and overall.</p>' +
+        (list.length ? '<div class="panel">' + list.map((g) => '<button type="button" class="opt" data-pg="' + esc(g.id) + '"><span><b>' + esc(g.name) + "</b><small>" + g.members.length + " member" + (g.members.length > 1 ? "s" : "") + '</small></span><span class="chev">›</span></button>').join("") + "</div>" : "") +
+        '<div class="g-label">' + (list.length ? "Start another group" : "Start a group") + '</div><form class="pg-new" data-pg-new><input type="text" maxlength="30" placeholder="Group name, like Sunday crew" aria-label="Group name" required><button type="submit" class="pill-btn tos-go">Create</button></form>';
+    }
+    async function openPickGroup(gid) {
+      const v = { kind: "pickgroup", key: "pickgroup|" + gid, gid, pgTab: "wk" };
+      if (!pushView(v)) return;
+      setBody(v, "Pick'em group 👥", '<div data-pg-body><div class="skel" style="height:240px"></div></div>');
+      drawPickGroup(v);
+    }
+    function pgBoardHtml(v) {
+      const g = v.g, wk = pgWeek(), me = PG()?.me();
+      const rows = g.members.map((u) => { const r = v.recs[u] || {}, week = v.pgTab === "wk";
+        return { u, name: v.names[u] || "player", w: week ? (r.wk === wk ? r.ww || 0 : 0) : r.w || 0, l: week ? (r.wk === wk ? r.wl || 0 : 0) : r.l || 0 }; })
+        .sort((a, b) => (b.w - a.w) || (a.l - b.l) || a.name.localeCompare(b.name));
+      let rank = 0, prev = null;
+      return '<div class="pg-board">' + rows.map((x, i) => {
+        if (!prev || prev.w !== x.w || prev.l !== x.l) rank = i + 1; prev = x;
+        const pct = x.w + x.l ? Math.round(100 * x.w / (x.w + x.l)) + "%" : "–";
+        const tag = (x.u === me ? ' <small class="pg-you">you</small>' : "") + (x.u === g.owner ? ' <small class="pg-you">owner</small>' : "");
+        return '<button type="button" class="pg-row' + (x.u === me ? " me" : "") + '" data-pg-member="' + esc(x.u) + '"><span class="pg-rk">' + rank + "</span><span><b>@" + esc(x.name) + "</b>" + tag + '</span><span class="pg-wl">' + x.w + "–" + x.l + "<small>" + pct + "</small></span></button>";
+      }).join("") + "</div>";
+    }
+    async function drawPickGroup(v) {
+      const G = PG(); if (!G) return;
+      const g = await G.get(v.gid);
+      if (!v.el.isConnected) return;
+      if (!g) { setBody(v, "Pick'em group 👥", '<div class="panel"><p class="muted">This group isn’t available. It may have been deleted, or you’re no longer in it.</p></div>'); return; }
+      v.g = g;
+      const [recs, names] = await Promise.all([G.records(g.id), Promise.all(g.members.map((u) => G.name(u).catch(() => "player")))]);
+      v.recs = recs; v.names = Object.fromEntries(g.members.map((u, i) => [u, names[i]]));
+      const own = g.owner === G.me();
+      setBody(v, g.name + " 👥", '<div data-pg-body>' +
+        '<div class="pg-invite"><button type="button" class="pill-btn tos-go" data-pg-invite>📨 Invite friends</button><small class="muted">Anyone with the link can join · ' + g.members.length + " of 30</small></div>" +
+        '<div class="seg chips pg-tabs"><button type="button" class="' + (v.pgTab === "wk" ? "on active" : "") + '" data-pg-tab="wk">This week</button><button type="button" class="' + (v.pgTab === "all" ? "on active" : "") + '" data-pg-tab="all">Overall</button></div>' +
+        '<div data-pg-board>' + pgBoardHtml(v) + "</div>" +
+        '<p class="g-note">Make your picks on Home or on any game. They count here once the game ends (since you joined). Everyone’s picks stay private; the group sees wins and losses.' + (own ? " Tap someone to remove them." : "") + "</p>" +
+        '<div class="g-sec pg-chat" data-gamechat="pg_' + esc(g.id) + '" data-chatpath="pickgroups/' + esc(g.id) + '/msgs" data-chatlabel="💬 Group chat" data-chatph="Say something to the group" data-open="1"></div>' +
+        '<div class="pg-foot"><button type="button" class="link-btn" data-pg-' + (own ? "del" : "leave") + ">" + (own ? "Delete group" : "Leave group") + "</button></div></div>");
+      window.scorelineGameChat?.mount(v.el.querySelector(".pg-chat"));
+    }
+    async function pgInvite(g) {
+      const url = pgLink(g.code), text = "Join my pick'em group “" + g.name + "” on Scoreline 🏈🏀⚾";
+      if (navigator.share) { try { await navigator.share({ title: "Scoreline pick'em", text, url }); return; } catch (e) { if (e?.name === "AbortError") return; } }
+      try { await navigator.clipboard.writeText(text + " " + url); toast("Invite link copied. Paste it to your friends 📋"); }
+      catch { prompt("Copy this link and send it to your friends:", url); }
+    }
+    async function pgJoinFlow(code) {
+      const G = PG(), P = window.scorelinePicks;
+      document.querySelector(".setup")?.remove();
+      const s = P ? await P.status().catch(() => ({ signedIn: false })) : { signedIn: false };
+      const old = views.find((x) => x.kind === "pgjoin"); if (old) closeTop();
+      const v = { kind: "pgjoin", key: "pgjoin" }; if (!pushView(v)) return;
+      if (!s.signedIn || !G?.ready()) { setBody(v, "Join a pick'em group 👥", pgSignIn("A friend invited you to their pick'em group", "Pick game winners together and see who’s best each week. Sign in or make a free account to join.")); return; }
+      const c = await G.lookup(code);
+      if (!c) { store.set("pgJoin", ""); setBody(v, "Join a pick'em group 👥", '<div class="panel"><p class="muted">This invite link doesn’t work anymore. Ask your friend for a new one.</p></div>'); return; }
+      setBody(v, "Join “" + c.name + "”?", '<div class="panel pg-empty"><b>' + esc(c.name) + '</b><p class="muted">Pick game winners with this group and see who’s best each week. Your picks stay yours; the group sees wins and losses.</p><button type="button" class="pill-btn tos-go" data-pg-join="' + esc(code) + '">Join group</button></div>');
+    }
+    // Signed in after tapping an invite: carry on joining.
+    function pgPending() { const c = store.get("pgJoin", ""); return c && Date.now() - store.get("pgJoinAt", 0) < 30 * 60e3 ? c : ""; }   // an invite tapped in the last 30 min
+    window.addEventListener("scoreline-user", () => { const c = pgPending(); if (c && PG()?.ready()) setTimeout(() => pgJoinFlow(c), 300); });
+    window.addEventListener("hashchange", () => { if (/^#pg=/.test(location.hash)) reopenFromAddress(); });
+    document.addEventListener("submit", async (e) => {
+      const f = e.target.closest("[data-pg-new]"); if (!f) return;
+      e.preventDefault();
+      const name = f.querySelector("input").value.trim().slice(0, 30); if (!name) return;
+      const btn = f.querySelector("button"); btn.disabled = true;
+      try { const gid = await PG().create(name); buzz(10); closeTop(); openPickGroup(gid); toast("Group made! Now invite your friends 📨"); }
+      catch { btn.disabled = false; toast("Couldn't make the group. Try again."); }
+    });
+    document.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-pg-open]")) return openPickGroups();
+      const o = e.target.closest("[data-pg]"); if (o) return openPickGroup(o.dataset.pg);
+      const j = e.target.closest("[data-pg-join]");
+      if (j) {
+        j.disabled = true;
+        try { const gid = await PG().join(j.dataset.pgJoin); store.set("pgJoin", ""); buzz(12); closeTop(); openPickGroup(gid); toast("You're in! 🎉 Make your picks on Home.");
+          if (!state.favs.size && !store.get("setupDone", 0)) setTimeout(startSetup, 1500); }   // brand new here: pick teams next
+        catch { j.disabled = false; toast("Couldn't join. The group may be full (30 people), or the link is old."); }
+        return;
+      }
+      const v = views.find((x) => x.el === e.target.closest(".sheet")); if (!v || v.kind !== "pickgroup" || !v.g) return;
+      if (e.target.closest("[data-pg-invite]")) return pgInvite(v.g);
+      const t = e.target.closest("[data-pg-tab]");
+      if (t) { v.pgTab = t.dataset.pgTab; buzz(8); v.el.querySelectorAll("[data-pg-tab]").forEach((b) => { b.classList.toggle("on", b === t); b.classList.toggle("active", b === t); }); v.el.querySelector("[data-pg-board]").innerHTML = pgBoardHtml(v); return; }
+      const m = e.target.closest("[data-pg-member]");
+      if (m && v.g.owner === PG().me() && m.dataset.pgMember !== v.g.owner) {
+        if (!confirm("Remove @" + (v.names[m.dataset.pgMember] || "them") + " from the group?")) return;
+        try { await PG().remove(v.g, m.dataset.pgMember); toast("Removed"); drawPickGroup(v); } catch { toast("Couldn't remove them."); }
+        return;
+      }
+      if (e.target.closest("[data-pg-leave]")) {
+        if (!confirm("Leave “" + v.g.name + "”? You can rejoin later with the invite link.")) return;
+        try { await PG().leave(v.g); toast("You left the group"); closeTop(); } catch { toast("Couldn't leave. Try again."); }
+        return;
+      }
+      if (e.target.closest("[data-pg-del]")) {
+        if (!confirm("Delete “" + v.g.name + "” for everyone? This can't be undone.")) return;
+        try { await PG().del(v.g); toast("Group deleted"); closeTop(); } catch { toast("Couldn't delete it. Try again."); }
+      }
+    });
     /* ---------- Playoff bracket 🏆: real playoff games by round (NFL), or "if the season ended today" from the standings ----------
        Seeds come from the standings of that season. Winners get an arrow. Before the playoffs: the projected matchups. */
     const BR_ROUNDS = { nfl: [[1, "Wild Card"], [2, "Divisional"], [3, "Conf. Championships"], [5, "Super Bowl"]] };
@@ -7954,6 +8091,7 @@
     // First visit (no saved "toured" flag): start once the first screen has data.
     if (!store.get("toured", 0) && !/[?&]notour/.test(location.search) && !navigator.webdriver) setTimeout(function wait(n) {
       // New here with no teams yet: the quick "pick your teams" setup instead of the tour (the tour is one tap away at its end).
+      if (pgPending()) return;   // came from a pick'em invite: joining comes first (setup follows it)
       if (vis("#main [data-ev]") || n > 20) (state.favs.size || store.get("setupDone", 0) ? startTour() : startSetup()); else setTimeout(() => wait(n + 1), 500);
     }, 1200, 0);
 
@@ -8391,6 +8529,6 @@
     if (store.get("afterReload", "") === "dev") { store.set("afterReload", ""); state.tab = "you"; render(); setTimeout(openDev, 700); }   // after Stop (View site as): back to Dev tools
   </script>
   <script src="models/wp.js" defer></script>
-  <script type="module" src="account.js?v=1795978257"></script>
+  <script type="module" src="account.js?v=1795979573"></script>
 </body>
 </html>
