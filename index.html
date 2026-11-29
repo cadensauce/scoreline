@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- Scoreline version: bump on each release (major.minor); apps take it too. Build is bumped on every push. -->
   <meta name="version" content="2.0" />
-  <meta name="build" content="1795910485" />
+  <meta name="build" content="1795911062" />
   <!-- Security: scripts only from Scoreline itself and Google/Firebase (sign-in); no plugins; links can't change where
        the page loads from or where forms send; http images/requests are upgraded to https. Data feeds stay open (connect). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'self' https://cadensauce.github.io; form-action 'self'; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: ipc: http://ipc.localhost; upgrade-insecure-requests" />
@@ -172,6 +172,15 @@
     .card.live { border-color: rgba(255, 71, 87, .28); }
     .card.live::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--live); }
     .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
+    .mt-strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 14px; padding: 2px 0; scroll-snap-type: x proximity; } .mt-strip::-webkit-scrollbar { display: none; }
+    .mt-tile { flex: none; width: 128px; display: flex; flex-direction: column; gap: 4px; padding: 10px 11px 9px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-align: left; font: inherit; scroll-snap-align: start; cursor: pointer; }
+    .mt-tile.on { border-color: var(--muted); }
+    .mt-row { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; } .mt-row b { font-weight: 800; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mt-row em { margin-left: auto; font-style: normal; font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .mt-row .tlogo, .mt-row .tbadge { width: 18px; height: 18px; flex: none; } .mt-opp { color: var(--muted); } .mt-opp small { width: 14px; flex: none; font-size: 11px; } .mt-opp b { font-weight: 700; }
+    .mt-foot { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mt-live { color: var(--text); display: inline-flex; align-items: center; gap: 5px; }
+    .mt-w { color: var(--win); } .mt-l { color: var(--muted); } .mt-f1 { font-size: 10px; font-weight: 900; padding: 1px 4px; border-radius: 4px; background: var(--text); color: var(--bg); }
+    .mt-wait { height: 82px; background: linear-gradient(90deg, var(--panel), var(--panel-2, var(--line)), var(--panel)); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
     .card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 8px; } .card-tags span { padding: 2px 9px; border-radius: 999px; background: var(--panel-2, var(--line)); color: var(--text); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
     .tagrow { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -2px 0 12px; padding: 1px 0; } .tagrow::-webkit-scrollbar { display: none; }
     .tagrow button { flex: none; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 6px 11px; min-height: 32px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
@@ -2532,6 +2541,71 @@
       if (!lines.length) lines.push("Tap ☆ next to any team to follow it. Your teams show up first everywhere, with their own headlines.");
       return '<div class="greet"><b>' + hi + "</b>" + lines.map((x) => "<span>" + esc(x) + "</span>").join("") + "</div>";
     }
+    /* ---------- My teams strip (top of Home): one small tile per team you follow, like a phone widget. Live score and
+       clock, the result when it just finished, or the next game. Tap a tile to open that game. A team with no game in
+       today's scores uses its schedule (kept 15 min). F1 gets a tile for the next or live session. ---------- */
+    const mtSched = new Map();
+    function mtTeams() {
+      return [...state.favs].map((u) => {
+        const m = String(u).match(/^(s:\d+~l:\d+)~t:(\w+)$/), lg = m && Object.keys(LG_UID).find((k) => LG_UID[k] === m[1]);
+        return lg && pins().includes(lg) ? { uid: u, lg, id: m[2] } : null;
+      }).filter(Boolean);
+    }
+    function mtFacts(ev, lg, t) {
+      const comp = ev.competitions?.[0] || {}, cs = comp.competitors || [];
+      const me = cs.find((c) => String(c.team?.id) === t.id), opp = cs.find((c) => c !== me);
+      if (!me || !opp) return null;
+      const st = comp.status?.type ? comp.status : ev.status || {}, sc = (c) => c.score?.displayValue ?? c.score?.value ?? c.score ?? "";
+      return { ev: String(ev.id), lg, date: ev.date, state: st.type?.state, detail: st.type?.shortDetail || "", me: me.team || {}, opp: opp.team || {}, home: me.homeAway === "home", ms: sc(me), os: sc(opp), win: me.winner };
+    }
+    function mtPick(evs, lg, t) {
+      const f = evs.map((e) => mtFacts(e, lg, t)).filter(Boolean), at = (x) => new Date(x.date).getTime(), now = Date.now();
+      return f.find((x) => x.state === "in")
+        || f.filter((x) => x.state === "post" && now - at(x) < 16 * 3600e3).sort((a, b) => at(b) - at(a))[0]   // just finished: the result
+        || f.filter((x) => x.state === "pre").sort((a, b) => at(a) - at(b))[0]
+        || f.filter((x) => x.state === "post").sort((a, b) => at(b) - at(a))[0] || null;
+    }
+    function mtWhen(iso) {
+      const d = new Date(iso), days = Math.round((new Date(ymd(d)) - new Date(ymd(new Date()))) / 864e5);
+      return (days === 0 ? "Today" : days === 1 ? "Tomorrow" : days > 1 && days < 7 ? d.toLocaleDateString([], { weekday: "short" }) : d.toLocaleDateString([], { month: "short", day: "numeric" })) + " " + fmtTime(iso);
+    }
+    function mtTile(x) {
+      const score = x.state !== "pre", ab = (t) => esc(t.abbreviation || t.shortDisplayName || "");
+      const foot = x.state === "in" ? '<span class="mt-live"><i class="ldot"></i>' + esc(x.detail) + "</span>"
+        : x.state === "post" ? (x.win === true ? '<b class="mt-w">W</b> ' : x.win === false ? '<b class="mt-l">L</b> ' : "") + "Final"
+        : esc(mtWhen(x.date));
+      return '<button type="button" class="mt-tile' + (x.state === "in" ? " on" : "") + '" data-ev="' + esc(x.ev) + '" data-lg="' + x.lg + '">' +
+        '<span class="mt-row">' + teamBadge(x.me) + "<b>" + ab(x.me) + "</b>" + (score ? "<em>" + esc(String(x.ms)) + "</em>" : "") + "</span>" +
+        '<span class="mt-row mt-opp"><small>' + (x.home ? "vs" : "@") + "</small>" + teamBadge(x.opp) + "<b>" + ab(x.opp) + "</b>" + (score ? "<em>" + esc(String(x.os)) + "</em>" : "") + "</span>" +
+        '<span class="mt-foot">' + foot + "</span></button>";
+    }
+    function mtF1Tile(ev) {
+      const nx = nextSession(ev); if (!nx) return "";
+      const live = nx.status?.type?.state === "in";
+      return '<button type="button" class="mt-tile' + (live ? " on" : "") + '" data-tab="f1"><span class="mt-row"><span class="mt-f1">F1</span><b>' + esc(SESSION_NAMES[nx.type?.abbreviation] || nx.type?.abbreviation || "Next session") + "</b></span>" +
+        '<span class="mt-row mt-opp"><b>' + esc(ev.shortName || ev.name || "") + "</b></span>" +
+        '<span class="mt-foot">' + (live ? '<span class="mt-live"><i class="ldot"></i>Live now</span>' : esc(mtWhen(nx.date))) + "</span></button>";
+    }
+    function mtStrip(keys, results, f1) {
+      const teams = mtTeams(); let wait = 0;
+      const tiles = teams.map((t) => {
+        const i = keys.indexOf(t.lg), evs = results[i]?.status === "fulfilled" ? results[i].value.events || [] : [];
+        const x = mtPick(evs, t.lg, t) || mtSched.get(t.uid)?.x;
+        if (x) return mtTile(x);
+        if (mtSched.has(t.uid)) return "";   // no games found at all
+        wait++; return '<span class="mt-tile mt-wait" data-mtwait="' + esc(t.uid) + '"></span>';
+      }).join("") + (state.favs.has("f1") && f1?.events?.[0] ? mtF1Tile(f1.events[0]) : "");
+      if (wait) setTimeout(() => mtFill(teams), 0);
+      return tiles ? '<div class="mt-strip" role="list" aria-label="My teams">' + tiles + "</div>" : "";
+    }
+    async function mtFill(teams) {
+      await Promise.all(teams.filter((t) => !mtSched.has(t.uid) || Date.now() - mtSched.get(t.uid).at > 15 * 60e3).map(async (t) => {
+        const d = await getJSON(API + LEAGUES[t.lg].path + "/teams/" + t.id + "/schedule").catch(() => null);
+        mtSched.set(t.uid, { at: Date.now(), x: mtPick(d?.events || [], t.lg, t) });
+        const slot = document.querySelector('[data-mtwait="' + CSS.escape(t.uid) + '"]'), x = mtSched.get(t.uid).x;
+        if (slot) { if (x) slot.outerHTML = mtTile(x); else slot.remove(); }
+      }));
+    }
     async function renderHome() {
       const main = $("main");
       if (!main.querySelector("[data-home]")) main.innerHTML = savedShell("home") || '<div data-home>' + barHtml("Today", null) + skeleton(9) + "</div>";
@@ -2543,7 +2617,8 @@
       let anyLive = false;
       const otdOn = noFilters() && [...state.favs].some((k) => k !== "f1");
       if (otdOn) setTimeout(() => otdLoad().catch(() => {}), 0);
-      let html = '<div data-home>' + barHtml("Today", null) + (noFilters() ? greetHtml(keys, results, f1) : "") + (otdOn ? '<div data-otd>' + otdHtml + "</div>" : "") + '<div data-home-picks>' + hpHtml + "</div>";
+      const strip = noFilters() && !state.tag ? mtStrip(keys, results, f1) : "";
+      let html = '<div data-home>' + barHtml("Today", null) + strip + (noFilters() ? greetHtml(keys, results, f1) : "") + (otdOn ? '<div data-otd>' + otdHtml + "</div>" : "") + '<div data-home-picks>' + hpHtml + "</div>";
       html += tagRow(keys.flatMap((k, i) => results[i].status === "fulfilled" ? (results[i].value.events || []).filter((e) => (!fl("fav") || hasFav(e)) && (!fl("live") || isLive(e))).map((e) => [e, k]) : []));
       const liveIds = new Set();
       const liveEvs = [];
@@ -2558,7 +2633,7 @@
         if (results[i].status !== "fulfilled") return;
         (results[i].value.events || []).forEach((e) => { if (hasFav(e) && !liveIds.has(e.id) && tagOk(e, k)) favEvents.push([e, k]); });
       });
-      if (favEvents.length && !fl("fav") && !fl("live")) {   // Live on: only live games (they are all in Live now above)
+      if (favEvents.length && !fl("fav") && !fl("live") && !strip) {   // Live (the My teams strip covers these) on: only live games (they are all in Live now above)
         html += '<div class="section-title"><b>★ Your teams</b></div><div class="grid">' + favEvents.map(([e, k], i) => gameCard(e, k, i, true)).join("") + "</div>";
       }
       if (noFilters()) html += playersHomeHtml(keys, results, f1);
@@ -2995,7 +3070,7 @@
       paintNow(main, html, key);
     }
     // Rows you can slide sideways, kept where you left them when a page refreshes.
-    const SIDE_ROWS = ".hp-row, .dstrip, .cs-years, .cs-all, .seg.chips, .t-tower, .prof-sports";
+    const SIDE_ROWS = ".hp-row, .mt-strip, .dstrip, .cs-years, .cs-all, .seg.chips, .t-tower, .prof-sports";
     const sideScroll = (root) => [...root.querySelectorAll(SIDE_ROWS)].map((e) => e.scrollLeft);
     // Keep your place: before a redraw, remember what you just tapped (or the first thing at the top of the screen) and
     // where it sat; after the redraw, and while sections fill in for a moment, scroll so it's back in the same spot.
@@ -8137,6 +8212,6 @@
     if (store.get("afterReload", "") === "dev") { store.set("afterReload", ""); state.tab = "you"; render(); setTimeout(openDev, 700); }   // after Stop (View site as): back to Dev tools
   </script>
   <script src="models/wp.js" defer></script>
-  <script type="module" src="account.js?v=1795910485"></script>
+  <script type="module" src="account.js?v=1795911062"></script>
 </body>
 </html>
