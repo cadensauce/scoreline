@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- Scoreline version: bump on each release (major.minor); apps take it too. Build is bumped on every push. -->
   <meta name="version" content="2.0" />
-  <meta name="build" content="1795908977" />
+  <meta name="build" content="1795910485" />
   <!-- Security: scripts only from Scoreline itself and Google/Firebase (sign-in); no plugins; links can't change where
        the page loads from or where forms send; http images/requests are upgraded to https. Data feeds stay open (connect). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'self' https://cadensauce.github.io; form-action 'self'; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: ipc: http://ipc.localhost; upgrade-insecure-requests" />
@@ -630,7 +630,7 @@
     .tpred { display: inline-flex; gap: 4px; } .tpred button { width: 30px; height: 28px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; } .tpred button.on.w { background: var(--good, #1f7a4d); border-color: transparent; color: #fff; } .tpred button.on.l { background: var(--bad, #b4232f); border-color: transparent; color: #fff; }
     .tpred-sum { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 8px 0 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); font-size: 14px; }
     .br-pick { width: 100%; padding: 6px 4px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } @media (hover: hover) { .br-pick:hover { background: var(--panel-2, var(--line)); } } .br-pick.won { background: color-mix(in srgb, var(--text) 12%, transparent); font-weight: 800; } .br-pick.lost { opacity: .45; }
-    .br-team.tbd b { color: var(--muted); font-weight: 500; font-size: 14px; } .br-champ { margin: 14px 0 6px; padding: 14px 16px; border-radius: 16px; background: var(--text); color: var(--bg); text-align: center; font-size: 16px; } .br-reset { display: block; margin: 12px auto 0; }
+    .br-team.tbd b { color: var(--muted); font-weight: 500; font-size: 14px; } .br-champ { margin: 14px 0 6px; padding: 14px 16px; border-radius: 16px; background: var(--text); color: var(--bg); text-align: center; font-size: 16px; }
     /* Reactions */
     .bz-react { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; min-height: 30px; }
     .rx { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2, var(--panel)); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
@@ -643,7 +643,7 @@
     .bz-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 10px; } .bz-chips button { flex: none; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; } .bz-chips button.on { background: var(--text); color: var(--bg); }
     .bz-item { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); margin-bottom: 10px; }
     .bz-item.mine { border-color: var(--line-hi); } .bz-mine { color: var(--gold, #f2c14e); font-weight: 600; }
-    .bz-meta a, .credit-link, .g-note .link-btn, .acct-note .link-btn, p .link-btn, small .link-btn { display: inline-block; padding: 4px 6px; margin: -4px -6px; }   /* taller tap area that stays clear of the line above */   /* "Read more": a bigger tap area without moving the text */
+    .bz-meta a, .credit-link, .g-note .link-btn, p .link-btn, small .link-btn { display: inline-block; padding: 4px 6px; margin: -4px -6px; }   /* taller tap area that stays clear of the line above */   /* "Read more": a bigger tap area without moving the text */
     .bz-top { display: flex; gap: 12px; } .bz-e { font-size: 24px; line-height: 1.1; flex: none; } .bz-txt { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
     .bz-txt b { font-size: 15.5px; line-height: 1.3; overflow-wrap: anywhere; } .bz-txt small { color: var(--muted); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; } .bz-meta a { color: var(--text); }
     .bz-move { display: flex; align-items: center; gap: 8px; } .bz-move i { font-style: normal; color: var(--muted); }
@@ -695,7 +695,6 @@
     .drv-races { display: grid; gap: 5px; } .drv-race { display: grid; grid-template-columns: 44px 1fr 30px; align-items: center; gap: 10px; font-size: 12.5px; }
     .drv-race span { color: var(--muted); font-weight: 700; } .drv-race i { height: 8px; border-radius: 99px; background: var(--panel-3); overflow: hidden; } .drv-race em { display: block; height: 100%; border-radius: 99px; background: var(--text); }
     .drv-race b { text-align: right; font-variant-numeric: tabular-nums; } .sheet .headline { margin: 0 0 8px; max-width: none; }
-    .sheet.wide.k-driver .drv-races, .sheet.wide.k-team .depth { grid-template-columns: 1fr 1fr; column-gap: 28px; }
     .marks-chip[hidden] { display: none; } @media (hover: hover) { .marks-chip:hover { background: var(--panel-2); } } .mark-ic { flex: none; vertical-align: -3px; }
     .marks-agree { flex-direction: column; align-items: stretch !important; gap: 10px; }
     @media (max-width: 720px) { .getapp-btn { min-height: 34px !important; padding: 6px 10px !important; font-size: 12.5px; } }
@@ -1036,7 +1035,6 @@
     .msg p { margin: 0; padding: 9px 13px; border-radius: 18px 18px 18px 6px; background: var(--panel-3); font-size: 14.5px; line-height: 1.35; word-wrap: break-word; -webkit-user-select: text; user-select: text; }
     .msg.me { align-self: flex-end; } .msg.me p { background: var(--accent); color: var(--on-accent); border-radius: 18px 18px 6px 18px; }
     .msg small { display: block; font-size: 10.5px; color: var(--muted); margin: 3px 8px 0; } .msg.me small { text-align: right; }
-    .chat-photo { flex: none; display: grid; place-items: center; width: 42px; border-radius: var(--r-in); border: 1px solid var(--line); background: var(--panel); font-size: 18px; cursor: pointer; }
     .msg-img { display: block; position: relative; border: 0; padding: 0; margin: 0 0 4px; background: none; border-radius: 12px; overflow: hidden; max-width: min(240px, 100%); cursor: pointer; }
     .msg-img img { display: block; width: 100%; height: auto; }
     .msg-img span { display: none; }
@@ -1232,7 +1230,6 @@
       .section-title { font-size: 12px; margin: 26px 0 2px; }
     }    .bar-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; margin: 0 0 var(--s3); }
     .bar-row .seg { flex: none; }
-    .st-pill { flex: none; white-space: nowrap; }
     .icon-btn { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--panel); color: var(--muted); display: grid; place-items: center; flex: none; margin-left: auto; }
     .icon-btn + .icon-btn { margin-left: 6px; }
     .st-tbl td, .st-tbl th { padding: 9px 4px; font-size: 13.5px; } .st-tbl th { font-size: 11px; color: var(--muted); font-weight: 600; text-align: right; } .st-tbl th:nth-child(2) { text-align: left; }
@@ -1250,17 +1247,7 @@
     }    /* ---- Profile cards ---- */
     img.avatar { object-fit: cover; padding: 0; }
     .avatar.lg { width: 72px; height: 72px; font-size: 28px; flex: none; }
-    .card-edit { display: flex; flex-direction: column; gap: var(--s3); }
-    .card-photo { display: flex; align-items: center; gap: var(--s4); }
-    .card-photo-acts { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); }
-    .card-photo-acts label { cursor: pointer; }
-    .card-edit textarea { width: 100%; resize: none; font: 400 var(--fs-body)/1.45 var(--display); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-in); padding: var(--s3); }
-    .card-show { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); color: var(--muted); font-size: var(--fs-sm); }
-    .card-view { display: flex; flex-direction: column; align-items: center; gap: var(--s2); text-align: center; padding: var(--s5) 0; }
-    .card-view b { font-size: var(--fs-lg); }
-    .card-view p { color: var(--muted); max-width: 32ch; margin: 0; }
-    .card-teams { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); }
-    .card-teams span { background: var(--panel); border-radius: var(--r-pill); padding: 6px 12px; font-size: var(--fs-sm); }    .poss { width: 14px; height: 14px; flex: none; color: var(--text); align-self: center; }
+    .poss { width: 14px; height: 14px; flex: none; color: var(--text); align-self: center; }
     .sit-mini { display: block; font-size: var(--fs-xs); color: var(--muted); font-weight: 500; }  </style>
 <style id="look-v3">
     /* ===== Look v3: modern, simple, calm. Layered on top of the rules above (same tokens, later wins). =====
@@ -3242,7 +3229,6 @@
     function closeSheets() { const n = views.length; if (!n) return; history.go(-n); setTimeout(() => { while (views.length) popView(); }, 400); }
     addEventListener("popstate", () => { while (views.length > (history.state?.sheet || 0)) popView(); });
     const setBody = (v, title, html) => { v.el.querySelector(".sheet-title").textContent = title; v.el.querySelector(".sheet-body").innerHTML = html; };   // the data/affiliation note lives in the footer and You → About, not on every page
-    const SRC_NOTE = '<div class="src-note">Data from ESPN public feeds; may be delayed. Scoreline is an independent fan app, not affiliated with or endorsed by ESPN, the NFL, the NCAA, the NBA, MLB, Formula 1, or any team or player. Names and logos belong to their owners.</div>';
 
     // Win chance as a whole percent. Never 100 (or 0) unless it is decided: 100% means a guaranteed win.
     const pct = (x) => (x >= 1 ? 100 : x <= 0 ? 0 : Math.min(99, Math.max(1, Math.round(x * 100))));
@@ -6013,7 +5999,6 @@
     // Is this alert wanted for this team in this game? (playoffs = postseason games only)
     // Modes cascade: always > playoffs (postseason) > champ (Super Bowl / Finals / World Series / title game) > off.
     const isChampionship = (ev) => /super bowl|nba finals|world series|national championship|cfp national|championship game/i.test([ev?.name, ev?.competitions?.[0]?.notes?.[0]?.headline].join(" "));
-    const QUIET = [["off", "Off"], ["22-7", "10 PM–7 AM"], ["23-8", "11 PM–8 AM"], ["0-9", "12 AM–9 AM"]];
     // Quiet hours, to the minute ("22:30"); older saves are whole hours ("22").
     const qMins = (v) => { const m = /^(\d{1,2})(?::(\d{2}))?$/.exec(String(v ?? "").trim()); return m ? (+m[1] % 24) * 60 + +(m[2] || 0) : NaN; };
     const qTime = (v, d) => { const n = qMins(v); return isNaN(n) ? d : String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0"); };
@@ -8152,6 +8137,6 @@
     if (store.get("afterReload", "") === "dev") { store.set("afterReload", ""); state.tab = "you"; render(); setTimeout(openDev, 700); }   // after Stop (View site as): back to Dev tools
   </script>
   <script src="models/wp.js" defer></script>
-  <script type="module" src="account.js?v=1795908977"></script>
+  <script type="module" src="account.js?v=1795910485"></script>
 </body>
 </html>
