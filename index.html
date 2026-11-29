@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- Scoreline version: bump on each release (major.minor); apps take it too. Build is bumped on every push. -->
   <meta name="version" content="2.0" />
-  <meta name="build" content="1795911148" />
+  <meta name="build" content="1795930931" />
   <!-- Security: scripts only from Scoreline itself and Google/Firebase (sign-in); no plugins; links can't change where
        the page loads from or where forms send; http images/requests are upgraded to https. Data feeds stay open (connect). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'self' https://cadensauce.github.io; form-action 'self'; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: ipc: http://ipc.localhost; upgrade-insecure-requests" />
@@ -381,7 +381,6 @@
     .acct-check { display: flex !important; flex-direction: row !important; align-items: center; gap: 10px; font-size: 13.5px; line-height: 1.4; margin: 6px 0 2px; } .acct-check input { width: 18px; height: 18px; flex: none; margin: 0; } .acct-unf { flex-wrap: wrap; } .acct-unf .acct-check { flex-basis: 100%; }
     .link-btn { border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; } .terms h3 { font-size: 15px; margin: 18px 0 6px; } .terms p, .terms li { font-size: 14px; line-height: 1.55; } .terms ul { padding-left: 18px; margin: 0; }
     .g-count { margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .greet { display: flex; flex-direction: column; gap: 2px; margin: -4px 0 14px; } .greet b { font-size: 15px; } .greet span { color: var(--muted); font-size: 14px; line-height: 1.45; }
     .pick-sec:empty { display: none; } .pick-row { display: flex; gap: 10px; } .pick-msg { font-size: 14px; line-height: 1.45; margin-bottom: 10px; }
     .pick-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 8px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); transition: border-color var(--t-fast), background var(--t-fast); }
     .pick-btn b { font-size: 16px; } .pick-btn small { font-size: 11.5px; color: var(--muted); } .pick-btn.on { border-color: var(--text); background: var(--panel-2); } .pick-btn:disabled { opacity: .55; }
@@ -2463,39 +2462,8 @@
       for (let i = 0; i < w.length; i++) { if (!/^[A-Z]\S{2,}/.test(w[i])) continue; const j = w.indexOf(w[i], i + 1); if (j > i) return w.slice(j).join(" "); }
       return w.join(" ");
     }
-    /* ---------- "On this day" (Home) and "Last time they met" (game pages): real past games from ESPN only ----------
+    /* ---------- "Last time they met" (game pages): real past games from ESPN only ----------
        Nothing is made up: if we can't find a past game, the line simply doesn't show. */
-    const OTD_LG = { 28: "nfl", 23: "cfb", 46: "nba", 41: "cbb", 10: "mlb" };
-    let otdHtml = "", otdDay = "";
-    async function otdLoad() {
-      const today = ymd(new Date());
-      const put = () => document.querySelectorAll("[data-otd]").forEach((x) => { if (x.innerHTML !== otdHtml) x.innerHTML = otdHtml; });
-      const okey = today + [...state.favs].sort().join(",");
-      if (otdDay === okey) return put();
-      otdDay = okey;
-      const cached = store.get("otd", null);
-      if (cached?.day === today && cached.favs === [...state.favs].sort().join(",")) { otdHtml = cached.html; return put(); }
-      const mine = [...state.favs].map((k) => String(k).match(/~l:(\d+)~t:(\d+)/)).filter((m) => m && OTD_LG[m[1]]).map((m) => ({ lg: OTD_LG[m[1]], tid: m[2] }));
-      const lgs = [...new Set(mine.map((x) => x.lg))].slice(0, 3), now = new Date(), found = [];
-      await Promise.all(lgs.flatMap((lg) => [1, 3, 5, 10].map(async (n) => {
-        const d = new Date(now.getFullYear() - n, now.getMonth(), now.getDate());
-        const evs = (await getJSON(API + LEAGUES[lg].path + "/scoreboard?dates=" + ymd(d) + (lg === "cbb" ? "&groups=50&limit=400" : lg === "cfb" ? "&groups=80&limit=300" : "")).catch(() => null))?.events || [];
-        evs.forEach((e) => {
-          if (!e.status?.type?.completed) return;
-          const ts = teamsOf(e), me = ts.find((t) => mine.some((x) => x.lg === lg && String(t.team?.id) === x.tid)); if (!me) return;
-          const opp = ts.find((t) => t !== me), won = Number(me.score) > Number(opp?.score);
-          if (won) found.push({ lg, e, me, opp, won, n, yr: d.getFullYear(), note: e.competitions?.[0]?.notes?.[0]?.headline || "" });
-        });
-      })));
-      found.sort((a, b) => (!!b.note - !!a.note) || (b.n - a.n));   // only wins: a happy memory, not a blowout loss
-      const f = found[0];
-      const nm = (t) => t?.team?.shortDisplayName || t?.team?.displayName || "";
-      otdHtml = f ? '<button type="button" class="otd" data-game="' + f.lg + "|" + esc(f.e.id) + '"><span class="otd-k">📅 On this day in ' + f.yr + "</span><span>" +
-        esc(nm(f.me) + " beat the " + nm(f.opp) + " " + f.me.score + "–" + f.opp?.score) +
-        (f.note ? " <small>" + esc(f.note) + "</small>" : "") + "</span></button>" : "";
-      store.set("otd", { day: today, favs: [...state.favs].sort().join(","), html: otdHtml });
-      put();
-    }
     async function lastMetHtml(lg, s, teams) {
       if (lg === "f1" || teams.length !== 2) return "";
       const [a, b] = teams, yr = Number(s.header?.season?.year) || new Date().getFullYear(), thisId = String(s.header?.id || ""), before = Date.parse(s.header?.competitions?.[0]?.date || "") || Date.now();
@@ -2515,32 +2483,6 @@
       return "";
     }
 
-    function greetHtml(keys, results, f1) {
-      const hr = new Date().getHours(), hi = hr < 5 ? "Up late? 🌙" : hr < 12 ? "Good morning ☀️" : hr < 17 ? "Good afternoon 👋" : "Good evening 🌆";
-      const ICO = { nfl: "🏈", cfb: "🏈", nba: "🏀", cbb: "🏀", mlb: "⚾" }, today = ymd(new Date());
-      const mine = [];
-      keys.forEach((k, i) => { if (results[i]?.status === "fulfilled") (results[i].value.events || []).forEach((e) => { if (hasFav(e)) mine.push([e, k]); }); });
-      const nm = (t) => t?.team?.shortDisplayName || t?.team?.displayName || "";
-      const line = (() => {
-        if (![...state.favs].some((k) => k !== "f1")) return "";   // no teams followed (F1 alone is handled below)
-        const me = (e) => teamsOf(e).find((t) => state.favs.has(favKey(t))), opp = (e) => teamsOf(e).find((t) => t !== me(e));
-        const live = mine.find(([e]) => isLive(e));
-        if (live) { const [e, k] = live, [a, h] = teamsOf(e); return "📺 Your " + nm(me(e)) + " are live: " + (a.team?.abbreviation || "") + " " + a.score + "–" + h.score + " " + (h.team?.abbreviation || "") + " (" + (e.status?.type?.shortDetail || "") + ")."; }
-        const later = mine.filter(([e]) => e.status?.type?.state === "pre" && ymd(new Date(e.date)) === today).sort((a, b) => new Date(a[0].date) - new Date(b[0].date));
-        if (later.length) { const [e, k] = later[0], more = later.length - 1; return (ICO[k] || "📅") + " Your " + nm(me(e)) + " play " + (new Date(e.date).getHours() >= 17 ? "tonight" : "today") + " at " + fmtTime(e.date) + " " + (me(e).homeAway === "home" ? "vs " : "at ") + nm(opp(e)) + "." + (more ? " +" + more + " more of your teams play today." : ""); }
-        const done = mine.filter(([e]) => e.status?.type?.state === "post" && Date.now() - new Date(e.date) < 20 * 3600e3).sort((a, b) => new Date(b[0].date) - new Date(a[0].date))[0];
-        if (done) { const e = done[0], m = me(e), o = opp(e), w = m.winner === true; return (w ? "✅ " + nm(m) + " beat the " + nm(o) + " " + m.score + "–" + o.score + " 🎉" : o.winner ? "😬 " + nm(m) + " fell to the " + nm(o) + " " + o.score + "–" + m.score + "." : nm(m) + " and " + nm(o) + " tied " + m.score + "–" + o.score + "."); }
-        const next = mine.filter(([e]) => e.status?.type?.state === "pre").sort((a, b) => new Date(a[0].date) - new Date(b[0].date))[0];
-        if (next) { const [e, k] = next; return (ICO[k] || "📅") + " Next up: your " + nm(me(e)) + " " + (me(e).homeAway === "home" ? "vs " : "at ") + nm(opp(e)) + ", " + fmtDay(e.date) + " at " + fmtTime(e.date) + "."; }
-        return "No games for your teams this week. Catch up in News 📰.";
-      })();
-      // F1 fans (★ Following F1): the next session within a day, or one that's on now.
-      const ev = f1?.events?.[0], nx = state.favs.has("f1") && ev ? nextSession(ev) : null;
-      const f1Line = nx && (nx.status?.type?.state === "in" || new Date(nx.date) - Date.now() < 864e5) ? "🏎️ " + (SESSION_NAMES[nx.type?.abbreviation] || "A session") + " for the " + gpName(ev) + (nx.status?.type?.state === "in" ? " is on now." : " starts " + (ymd(new Date(nx.date)) === today ? "at " : fmtDay(nx.date) + " at ") + fmtTime(nx.date) + ".") : "";
-      const lines = [line, f1Line].filter(Boolean);
-      if (!lines.length) lines.push("Tap ☆ next to any team to follow it. Your teams show up first everywhere, with their own headlines.");
-      return '<div class="greet"><b>' + hi + "</b>" + lines.map((x) => "<span>" + esc(x) + "</span>").join("") + "</div>";
-    }
     /* ---------- My teams strip (top of Home): one small tile per team you follow, like a phone widget. Live score and
        clock, the result when it just finished, or the next game. Tap a tile to open that game. A team with no game in
        today's scores uses its schedule (kept 15 min). F1 gets a tile for the next or live session. ---------- */
@@ -2615,10 +2557,8 @@
       if (pins().includes("f1")) try { f1 = await getJSON(API + LEAGUES.f1.path + "/scoreboard"); cache.f1 = f1; } catch {}
       if (state.tab !== "home") return;
       let anyLive = false;
-      const otdOn = noFilters() && [...state.favs].some((k) => k !== "f1");
-      if (otdOn) setTimeout(() => otdLoad().catch(() => {}), 0);
       const strip = noFilters() && !state.tag ? mtStrip(keys, results, f1) : "";
-      let html = '<div data-home>' + barHtml("Today", null) + strip + (noFilters() ? greetHtml(keys, results, f1) : "") + (otdOn ? '<div data-otd>' + otdHtml + "</div>" : "") + '<div data-home-picks>' + hpHtml + "</div>";
+      let html = '<div data-home>' + barHtml("Today", null) + strip + '<div data-home-picks>' + hpHtml + "</div>";
       html += tagRow(keys.flatMap((k, i) => results[i].status === "fulfilled" ? (results[i].value.events || []).filter((e) => (!fl("fav") || hasFav(e)) && (!fl("live") || isLive(e))).map((e) => [e, k]) : []));
       const liveIds = new Set();
       const liveEvs = [];
@@ -8212,6 +8152,6 @@
     if (store.get("afterReload", "") === "dev") { store.set("afterReload", ""); state.tab = "you"; render(); setTimeout(openDev, 700); }   // after Stop (View site as): back to Dev tools
   </script>
   <script src="models/wp.js" defer></script>
-  <script type="module" src="account.js?v=1795911148"></script>
+  <script type="module" src="account.js?v=1795930931"></script>
 </body>
 </html>
