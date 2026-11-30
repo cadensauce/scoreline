@@ -287,6 +287,7 @@ async function checkGames() {
       const st = ev.status?.type?.state, period = ev.status?.period || 0, clock = ev.status?.type?.shortDetail || "";
       const sc = teams.map((t) => Number(t.score) || 0);
       await checkPlayers(lg, L, ev, st).catch((e) => console.log("players", e.message));
+      if (st === "pre") await checkInjuries(lg, L, ev).catch((e) => console.log("injuries", e.message));
       const prev = seen.get(ev.id);
       seen.set(ev.id, { st, sc, period, clock });
       if (firstPass || !prev) continue;
@@ -394,6 +395,41 @@ async function checkPlayers(lg, L, ev, st) {
   }
 }
 
+// ---- key players out / cleared before a game -------------------------------------------------
+// For followed teams playing in the next 24 hours: a "key player" leads the team in a stat. One alert per team and game
+// when key players are ruled out, and one when a doubtful or questionable one is cleared in the last 3 hours. What was
+// already sent is kept in the saved state, so a new worker shift doesn't repeat it. Uses the "injuries" setting.
+const injAt = new Map();
+async function checkInjuries(lg, L, ev) {
+  const ms = new Date(ev.date) - Date.now();
+  if (!(ms > 0 && ms < 24 * 3600e3) || Date.now() - (injAt.get(ev.id) || 0) < 10 * 60e3) return;
+  const teams = teamsOf(ev).filter((t) => subs.some((s) => s.favs.has(keyOf(t))));
+  if (!teams.length) return;
+  injAt.set(ev.id, Date.now());
+  let sum; try { sum = await (await fetch(API + L.path + "/summary?event=" + ev.id)).json(); } catch { return; }
+  const day = new Date(ev.date).toISOString().slice(0, 10);
+  for (const me of teams) {
+    const tid = String(me.team?.id), opp = teamsOf(ev).find((t) => t !== me);
+    const stars = new Map();
+    for (const c of (sum.leaders || []).find((x) => String(x.team?.id) === tid)?.leaders || []) { const a = c.leaders?.[0]?.athlete; if (a?.id) stars.set(String(a.id), a.displayName || ""); }
+    const list = (sum.injuries || []).find((x) => String(x.team?.id) === tid)?.injuries;
+    if (!stars.size || !list) continue;   // no data for this team: say nothing
+    const out = [], cleared = [];
+    for (const [aid, name] of stars) {
+      const i = list.find((x) => String(x.athlete?.id) === aid), st = String(i?.status || "").toLowerCase();
+      const now = /^(out|injured reserve|suspen)/.test(st) ? "out" : /^(doubtful|questionable)/.test(st) ? "maybe" : i ? "other" : "ok";
+      const k = day + "|" + ev.id + "|" + aid, was = newsState.inj[k];
+      const label = name + (i?.athlete?.position?.abbreviation ? " (" + i.athlete.position.abbreviation + ")" : "");
+      if (now === "out" && was !== "out") out.push(label);
+      if (now === "ok" && was === "maybe") { if (ms < 3 * 3600e3) cleared.push(name); else continue; }   // early removals can be a feed hiccup: look again closer to the game
+      newsState.inj[k] = now;
+    }
+    const vs = " vs " + nick(opp);
+    if (out.length) await send(keyOf(me), "injuries", L.icon + " " + out.slice(0, 2).join(" and ") + (out.length > 1 ? " are" : " is") + " out", nick(me) + vs + (out.length > 2 ? " · " + (out.length - 2) + " more key players out" : ""), "out-" + ev.id + "-" + tid + "-" + out.join(), ev);
+    if (cleared.length) await send(keyOf(me), "injuries", L.icon + " " + cleared.slice(0, 2).join(" and ") + (cleared.length > 1 ? " are" : " is") + " off the injury report", nick(me) + vs, "in-" + ev.id + "-" + tid + "-" + cleared.join(), ev);
+  }
+}
+
 // ---- Formula 1 (followed as a whole, key "f1"): session starting + results ------------------
 const F1_SESSIONS = { FP1: "Practice 1", FP2: "Practice 2", FP3: "Practice 3", Qual: "Qualifying", SQ: "Sprint Qualifying", SS: "Sprint Shootout", Sprint: "Sprint", Race: "Race" };
 const f1Seen = new Map();
@@ -434,7 +470,7 @@ const NEWS_RULES = [
   { kind: "bignews", label: "News", re: /\b(fired|hires|hired|names? .* head coach|new head coach|suspended|suspension|retires|retirement|retiring|extension|signs? .*(year|\$|million)|agree[sd]? to .*(year|\$|million))\b/i },
 ];
 const SKIP = /\b(practice squad|minor league|optioned|two-way contract|g league|mock draft|fantasy|betting|odds|picks|predictions|rankings|power rankings|takeaways|grades|what we learned|questionable|probable|game-time decision|day-to-day)\b/i;
-let newsState = { seen: [], caps: {} };
+let newsState = { seen: [], caps: {}, inj: {} };
 const teamNames = {};   // team key -> ["49ers", "San Francisco", ...]
 let newsAt = 0;
 
@@ -476,11 +512,13 @@ async function checkNews() {
   }
   newsState.seen = newsState.seen.slice(-3000);
   for (const k of Object.keys(newsState.caps)) if (!k.startsWith(today)) delete newsState.caps[k];
+  const old = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+  for (const k of Object.keys(newsState.inj)) if (k.slice(0, 10) < old) delete newsState.inj[k];
   await stateDoc.set(newsState).catch((e) => console.log("state save failed", e.message));
 }
 
 // ---- main loop ---------------------------------------------------------------------------
-try { const d = await stateDoc.get(); if (d.exists) newsState = { seen: d.data().seen || [], caps: d.data().caps || {} }; } catch {}
+try { const d = await stateDoc.get(); if (d.exists) newsState = { seen: d.data().seen || [], caps: d.data().caps || {}, inj: d.data().inj || {} }; } catch {}
 let picksAt = 0, cleanupAt = 0, fantasyAt = 0, marksAt = 0, statsAt = 0;
 await seedShop(db);
 await loadSubs().catch((e) => console.log("subs error", e.message));

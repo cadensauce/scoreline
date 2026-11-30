@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- Scoreline version: bump on each release (major.minor); apps take it too. Build is bumped on every push. -->
   <meta name="version" content="2.0" />
-  <meta name="build" content="1795980365" />
+  <meta name="build" content="1796073181" />
   <!-- Security: scripts only from Scoreline itself and Google/Firebase (sign-in); no plugins; links can't change where
        the page loads from or where forms send; http images/requests are upgraded to https. Data feeds stay open (connect). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'self' https://cadensauce.github.io; form-action 'self'; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: ipc: http://ipc.localhost; upgrade-insecure-requests" />
@@ -2095,7 +2095,11 @@
       if (!(per >= (LAST_PERIOD[key] || 4)) || isNaN(gap)) return false;
       const tight = key === "mlb" ? gap <= 1 : BB(key) ? gap <= 5 : gap <= 7;
       const hp = liveHomeChance(ev, key);
-      return tight && (hp == null || (hp >= 0.12 && hp <= 0.88));
+      if (tight && (hp == null || (hp >= 0.12 && hp <= 0.88))) return true;
+      // The last minutes of a one-score game are a nail-biter whatever the model says, unless it's all but over (97%+).
+      const clk = String(ev.status?.displayClock || ""), m = /^(\d+):(\d\d)/.exec(clk), left = m ? +m[1] * 60 + +m[2] : parseFloat(clk);
+      const late = key === "mlb" ? per >= 9 : left <= (BB(key) ? 120 : 300);
+      return late && gap <= (key === "mlb" ? 1 : BB(key) ? 5 : 8) && (hp == null || (hp >= 0.03 && hp <= 0.97));
     }
     function sortEvents(events) {
       const rank = (ev) => (isLive(ev) ? 0 : ev.status?.type?.state === "pre" ? 1 : 2);
@@ -3434,7 +3438,7 @@
       let marks = "";
       series.forEach((p, i) => { if (i && p.per && p.per !== series[i - 1].per && X(i) > 30) marks += '<line x1="' + X(i).toFixed(1) + '" x2="' + X(i).toFixed(1) + '" y1="0" y2="' + H + '" class="wpg-per"/><text x="' + (X(i) + 3).toFixed(1) + '" y="' + (H - 4) + '" class="wpg-pl">' + esc(perName(lg, p.per)) + "</text>"; });
       h += '<div class="wpg-read" data-wpread>' + wpReadText(id, n - 1) + "</div>" +
-        '<div class="wpg"><span class="wpg-t">▲ ' + esc(home.team?.abbreviation) + ' more likely to win</span><span class="wpg-b">▼ ' + esc(away.team?.abbreviation) + ' more likely to win</span><span class="wpg-50">50–50</span>' +
+        '<div class="wpg"><span class="wpg-t">▲ ' + esc(home.team?.abbreviation) + ' side</span><span class="wpg-b">▼ ' + esc(away.team?.abbreviation) + ' side</span><span class="wpg-50">50–50</span>' +
         '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" data-wpg="' + esc(id) + '" role="img" aria-label="Win probability over the game. Drag to see earlier moments.">' +
         '<line x1="0" x2="' + W + '" y1="' + H / 2 + '" y2="' + H / 2 + '" class="wpg-mid"/>' + marks +
         '<clipPath id="wpt' + esc(id) + '"><rect width="' + W + '" height="' + H / 2 + '"/></clipPath><clipPath id="wpb' + esc(id) + '"><rect y="' + H / 2 + '" width="' + W + '" height="' + H / 2 + '"/></clipPath>' +
@@ -3540,12 +3544,15 @@
       if (!cats) return "";
       const [sport, league] = LEAGUES[lg].path.split("/"), yr = s.header?.season?.year, type = s.header?.season?.type || 2;
       if (!yr) return "";
+      const hurt = (s.injuries || []).flatMap((x) => x.injuries || []).filter((i) => /^(out|doubtful|injured reserve|suspen)/i.test(i.status || ""));
+      const out = new Set(hurt.map((i) => String(i.athlete?.id || "")));
       const perTeam = await Promise.all(teams.map(async (t) => {
         const L = await getJSON("https://sports.core.api.espn.com/v2/sports/" + sport + "/leagues/" + league + "/seasons/" + yr + "/types/" + type + "/teams/" + t.team?.id + "/leaders").catch(() => null);
         if (!L) return [];
         return (await Promise.all(cats.map(async ([name, what]) => {
-          const top = (L.categories || []).find((c) => c.name === name)?.leaders?.[0];
-          if (!top?.athlete?.$ref) return null;
+          const list = ((L.categories || []).find((c) => c.name === name)?.leaders || []).filter((x) => x.athlete?.$ref);
+          const top = list.find((x) => !out.has(refId(x.athlete, "athletes"))), backup = top && top !== list[0];   // skip players who are out
+          if (!top) return null;
           const [a, st] = await Promise.all([refJSON(top.athlete.$ref).catch(() => null), BB(lg) ? null : top.statistics?.$ref ? refJSON(top.statistics.$ref).catch(() => null) : null]);
           let per = top.value;
           if (!BB(lg)) {   // football leaders are season totals: divide by the games he played
@@ -3553,6 +3560,7 @@
             if (!gp) return null;
             per = top.value / gp;
           }
+          if (backup && what === "passing yards" && per < 100) return null;   // a backup's few snaps aren't a projection
           return a && Number.isFinite(per) ? { team: t.team?.abbreviation, name: a.shortName || a.displayName, id: a.id, what, per } : null;
         }))).filter(Boolean);
       }));
@@ -3893,6 +3901,14 @@
           return '<div class="pick-line"><span>' + esc(g.away?.abbr) + " @ " + esc(g.home?.abbr) + " · <b>" + esc(p.side === "home" ? g.home?.abbr : g.away?.abbr) + "</b></span>" + res + "</div>";
         }).join("") : '<div class="g-note">Open an upcoming game to make your first pick.</div>') + "</div>");
     }
+    const PRED_SD = { nfl: 12, cfb: 12, nba: 10.5, cbb: 12 };   // points of margin per standard step of win chance (fitted on past games)
+    function invNorm(p) {   // win chance -> standard steps (inverse of the normal curve, by halving)
+      p = Math.min(0.985, Math.max(0.015, p));
+      const cdf = (x) => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2), q = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x >= 0 ? 1 - q : q; };
+      let lo = -4, hi = 4;
+      for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (cdf(m) < p) lo = m; else hi = m; }
+      return (lo + hi) / 2;
+    }
     async function predictionHtml(lg, s, teams, state) {
       if (!["nfl", "cfb", "nba", "cbb", "mlb"].includes(lg) || teams.length < 2) return "";
       const comp = s.header?.competitions?.[0] || {}, post = state === "post", id = s.header?.id || comp.id;
@@ -3903,7 +3919,17 @@
       const edge = comp.neutralSite ? 0 : HOME_EDGE[lg] / 2;
       const hp = (Hm.pf / Hm.g + A.pa / A.g) / 2 + edge, ap = (A.pf / A.g + Hm.pa / Hm.g) / 2 - edge;
       const r = (x) => Math.max(0, Math.round(x)), ab = (t) => esc(t.team?.abbreviation || "");
-      const pa_ = r(ap), ph = r(hp);
+      // Margin from ESPN's win chance before the game (it knows team strength, schedule and injuries), total from the
+      // scoring averages. Backtested Nov 2026 on held-out games: better winners and margins than averages alone in every
+      // sport but MLB, which keeps the averages.
+      const proj = parseFloat(s.predictor?.homeTeam?.gameProjection), open = s.winprobability?.[0]?.homeWinPercentage;
+      const hc = !PRED_SD[lg] ? null : proj > 0 && proj < 100 ? proj / 100 : typeof open === "number" && open > 0 && open < 1 ? open : null;
+      let pa_ = r(ap), ph = r(hp);
+      if (hc != null) {
+        const tot = hp + ap, m = PRED_SD[lg] * invNorm(hc);
+        ph = r((tot + m) / 2); pa_ = r((tot - m) / 2);
+        if (ph === pa_) { if (hc >= 0.5) ph++; else pa_++; }   // the score never disagrees with who's favored
+      }
       let h = '<div class="g-sec pred" data-c="all"><div class="g-label">' + (post ? "Predicted vs actual" : "Prediction") + '</div><div class="pred-row"><div><small>' + (post ? "We'd have said" : "Projected score") + "</small><b>" + ab(away) + " " + pa_ + " – " + ph + " " + ab(home) + "</b></div>";
       if (post) {
         const as = Number(away.score), hs = Number(home.score);
@@ -3913,7 +3939,7 @@
         h += "<div><small>Final</small><b>" + ab(away) + " " + as + " – " + hs + " " + ab(home) + "</b></div></div>" +
           '<div class="pred-res">' + (pick && real ? (pick === real ? "Right winner" : "Wrong winner") + " · " : "") + "off by " + off + (lg === "mlb" ? " run" : " point") + (off === 1 ? "" : "s") + " in total</div>";
       } else h += "</div>" + (await playerProjections(lg, s, teams).catch(() => ""));
-      return h + '<div class="g-note">An estimate, not a guarantee: each team\'s scoring and the other team\'s defense in ' + (post ? "the games before this one" : "this season's games so far") + ", plus a small home edge.</div></div>";
+      return h + '<div class="g-note">An estimate, not a guarantee: each team\'s scoring and the other team\'s defense in ' + (post ? "the games before this one" : "this season's games so far") + (hc != null ? ", with the gap set by ESPN's win chance before the game." : ", plus a small home edge.") + "</div></div>";
     }
 
     /* ---------- game recap (finished games): written from the game's own data, no guessing ----------
@@ -4818,8 +4844,20 @@
         (list.length > 12 ? '<div class="g-note" style="padding:8px 10px">+' + (list.length - 12) + " earlier</div>" : "") + "</div>";
     }
     // After a punt, kickoff or turnover the end spot is measured for the other team, so flip it back.
-    const endYtez = (p) => { const a = refId(p.start?.team, "teams"), b = refId(p.end?.team, "teams"); return a && b && a !== b ? 100 - p.end.yardsToEndzone : p.end.yardsToEndzone; };
+    // ESPN's numbers are often wrong on NFL punts and timeouts, but its text ("IND 31") is right: start from the text.
+    function fixSpot(p, F) {
+      if (!p?.start || p.__spot) return;
+      const m = /^([A-Z&]{2,5}) (\d{1,2})$/.exec(p.start.possessionText || ""); if (!m) return;
+      p.__spot = 1;
+      const off = [F.away, F.home].find((t) => String(t?.team?.id) === refId(p.start.team, "teams"))?.team?.abbreviation;
+      if (off && [F.away, F.home].some((t) => t?.team?.abbreviation === m[1])) p.start.yardsToEndzone = m[1] === off ? 100 - +m[2] : +m[2];
+    }
+    const endYtez = (p) => {
+      const a = refId(p.start?.team, "teams"), b = refId(p.end?.team, "teams");
+      if (/return touchdown/i.test(p.type?.text || "") && a && b && a !== b) return 104;   // run back all the way, into the end zone
+      return a && b && a !== b ? 100 - p.end.yardsToEndzone : p.end.yardsToEndzone; };
     function playGeom(p, F) {
+      fixSpot(p, F);
       const team = p.__off || refId(p.start.team, "teams") || refId(p.team, "teams");   // the drive team (the feed's own play team is sometimes the other side)
       const right = team === String(F.away.team?.id);
       const pos = (ytez) => right ? 100 - ytez : ytez;
@@ -6134,7 +6172,7 @@
       { k: "close", t: "Close game", d: "Within one score late in the game", g: "game" },
       { k: "final", t: "Final score", d: "The result when it ends", g: "game" },
       { k: "trades", t: "Trades", d: "Players traded to or from the team", g: "news" },
-      { k: "injuries", t: "Major injuries", d: "Season-ending injuries, surgery, injured reserve", g: "news" },
+      { k: "injuries", t: "Injuries", d: "Key players out or cleared before a game, season-ending injuries, surgery", g: "news" },
       { k: "bignews", t: "Big moves", d: "Coach changes, suspensions, retirements, major contracts", g: "news" },
       { k: "player", t: "Your players' big moments", d: "Players you follow (★): 30-point games, 100-yard days, home runs, F1 top 10s", g: "news" },
     ];
@@ -8598,6 +8636,6 @@
     if (store.get("afterReload", "") === "dev") { store.set("afterReload", ""); state.tab = "you"; render(); setTimeout(openDev, 700); }   // after Stop (View site as): back to Dev tools
   </script>
   <script src="models/wp.js" defer></script>
-  <script type="module" src="account.js?v=1795980365"></script>
+  <script type="module" src="account.js?v=1796073181"></script>
 </body>
 </html>

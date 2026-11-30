@@ -1,7 +1,7 @@
 /* Scoreline service worker: makes the app installable and lets the app shell open offline.
    Scores are never cached here; they always come live from the network. */
 const CACHE = "scoreline-v2";
-const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./badge-96.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -51,7 +51,7 @@ self.addEventListener("push", (event) => {
     tag: d.tag || "scoreline",
     renotify: true,
     icon: "icon-192.png",
-    badge: "icon-192.png",
+    badge: "badge-96.png",
     data: { url: d.url || "./" },
   }));
 });
