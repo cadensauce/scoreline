@@ -8,7 +8,8 @@
   <link rel="icon" href="icon-192.png" />
   <style>
     /* Download page for the app. The file loads inside a hidden frame, so phones with GitHub's app installed don't open
-       it (it asks people to sign in). No login is ever needed: the file is public. */
+       it (it asks people to sign in). "credentialless" also loads it without the browser's GitHub sign-in, so GitHub's
+       2FA check-up screen can't block it. No login is ever needed: the file is public. */
     body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #101012; color: #ececee; font: 16px/1.5 Inter, "Segoe UI", system-ui, sans-serif; }
     main { width: min(400px, calc(100vw - 32px)); padding: 24px 0; }
     h1 { margin: 14px 0 4px; font-size: 26px; letter-spacing: -.01em; } p { margin: 0 0 18px; color: #8e8e95; }
@@ -30,9 +31,9 @@
       <li>Open the file when it finishes, then tap <b>Install</b> (or <b>Update</b>).</li>
       <li>If Android asks, turn on <b>Allow from this source</b> and go back.</li>
     </ol>
-    <small>Nothing happening? <a id="direct" href="#">Try the direct link</a>.</small>
+    <small>Nothing happening, or GitHub asks you to sign in? Open this page in an <b>Incognito</b> (private) tab, or <a id="direct" href="#">try the direct link</a> there.</small>
   </main>
-  <iframe id="f" title="Download"></iframe>
+  <iframe id="f" title="Download" credentialless></iframe>
   <script>
     var win = location.search.indexOf("windows") > -1 || (!/android/i.test(navigator.userAgent) && /windows/i.test(navigator.userAgent));
     var url = "https://github.com/cadensauce/scoreline/releases/latest/download/" + (win ? "Scoreline-Setup.exe" : "Scoreline-Android.apk");
