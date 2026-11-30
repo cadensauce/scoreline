@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>Get the Scoreline app</title>
+  <link rel="icon" href="icon-192.png" />
+  <style>
+    /* Download page for the app. The file loads inside a hidden frame, so phones with GitHub's app installed don't open
+       it (it asks people to sign in). No login is ever needed: the file is public. */
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #101012; color: #ececee; font: 16px/1.5 Inter, "Segoe UI", system-ui, sans-serif; }
+    main { width: min(400px, calc(100vw - 32px)); padding: 24px 0; }
+    h1 { margin: 14px 0 4px; font-size: 26px; letter-spacing: -.01em; } p { margin: 0 0 18px; color: #8e8e95; }
+    img { width: 64px; height: 64px; border-radius: 16px; }
+    button { width: 100%; min-height: 52px; border: 0; border-radius: 999px; background: #ececee; color: #101012; font: 600 16px Inter, "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+    ol { margin: 22px 0; padding-left: 22px; } li { margin: 8px 0; }
+    small { color: #8e8e95; } a { color: #ececee; }
+    iframe { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="icon-192.png" alt="" />
+    <h1 id="t">Scoreline for Android</h1>
+    <p id="s">Free. No login needed.</p>
+    <button type="button" id="dl">Download</button>
+    <ol id="steps">
+      <li>Tap <b>Download</b>. If your browser asks, tap <b>Download anyway</b>.</li>
+      <li>Open the file when it finishes, then tap <b>Install</b> (or <b>Update</b>).</li>
+      <li>If Android asks, turn on <b>Allow from this source</b> and go back.</li>
+    </ol>
+    <small>Nothing happening? <a id="direct" href="#">Try the direct link</a>.</small>
+  </main>
+  <iframe id="f" title="Download"></iframe>
+  <script>
+    var win = location.search.indexOf("windows") > -1 || (!/android/i.test(navigator.userAgent) && /windows/i.test(navigator.userAgent));
+    var url = "https://github.com/cadensauce/scoreline/releases/latest/download/" + (win ? "Scoreline-Setup.exe" : "Scoreline-Android.apk");
+    var $ = function (id) { return document.getElementById(id); };
+    if (win) {
+      $("t").textContent = "Scoreline for Windows";
+      $("steps").innerHTML = "<li>Click <b>Download</b> and open Scoreline-Setup.exe.</li><li>If Windows warns you, click <b>More info</b>, then <b>Run anyway</b>.</li>";
+    }
+    $("direct").href = url;
+    $("dl").onclick = function () { $("f").src = url; $("s").textContent = "Downloading… check your notifications or downloads."; };
+  </script>
+</body>
+</html>
