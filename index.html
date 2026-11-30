@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- Scoreline version: bump on each release (major.minor); apps take it too. Build is bumped on every push. -->
   <meta name="version" content="2.0" />
-  <meta name="build" content="1796073181" />
+  <meta name="build" content="1796074303" />
   <!-- Security: scripts only from Scoreline itself and Google/Firebase (sign-in); no plugins; links can't change where
        the page loads from or where forms send; http images/requests are upgraded to https. Data feeds stay open (connect). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'self' https://cadensauce.github.io; form-action 'self'; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: ipc: http://ipc.localhost; upgrade-insecure-requests" />
@@ -4676,7 +4676,7 @@
           '<button type="button" class="pill-btn ga-copy" data-gacopy>Copy link to send to a friend</button>';
       } else if (p === "android") {
         body = '<div class="ga-hero"><b>Scoreline for Android</b><span>Free · native app · updates itself</span></div>' +
-          '<a class="pill-btn ga-dl" href="' + REL + 'Scoreline-Android.apk">Download for Android (APK)</a>' +
+          '<a class="pill-btn ga-dl" href="get.html">Download for Android (APK)</a>' +
           step(1, "Tap <b>Download</b> above and open the file when it finishes.") +
           step(2, "If Android asks, tap <b>Settings</b> and turn on <b>Allow from this source</b>, then go back.") +
           step(3, "Tap <b>Install</b>, then <b>Open</b>.") +
@@ -8619,9 +8619,14 @@
         document.body.appendChild(bar);
         requestAnimationFrame(() => bar.classList.add("show"));
         bar.querySelector(".dl").addEventListener("click", async () => {
-          try { await TAURI.opener.openUrl(url); }
-          catch { window.open(url, "_blank"); }
-          bar.querySelector("span").textContent = android ? "Downloading… open the download and tap Install." : "Downloading the installer… run it to finish updating.";
+          // Android: our own download page, so GitHub's app (which wants a sign-in) never opens. Older app builds may
+          // only open github.com, so they still use the file's link, with ours offered to copy.
+          const page = "https://cadensauce.github.io/scoreline/get.html";
+          let ours = false;
+          if (android) try { await TAURI.opener.openUrl(page); ours = true; } catch {}
+          if (!ours) { try { await TAURI.opener.openUrl(url); } catch { window.open(url, "_blank"); } }
+          bar.querySelector("span").textContent = ours ? "Tap Download on the page that opened, then Install." : android ? "Asked to sign in? Paste this in your browser: cadensauce.github.io/scoreline/get.html" : "Downloading the installer… run it to finish updating.";
+          if (android && !ours) { const b = bar.querySelector(".dl"), c = b.cloneNode(false); c.textContent = "Copy link"; c.onclick = () => navigator.clipboard.writeText(page).then(() => toast("Link copied. Paste it in your browser."), () => toast("cadensauce.github.io/scoreline/get.html")); b.replaceWith(c); }
         });
         bar.querySelector(".update-x").addEventListener("click", () => bar.remove());
       } catch {}
@@ -8636,6 +8641,6 @@
     if (store.get("afterReload", "") === "dev") { store.set("afterReload", ""); state.tab = "you"; render(); setTimeout(openDev, 700); }   // after Stop (View site as): back to Dev tools
   </script>
   <script src="models/wp.js" defer></script>
-  <script type="module" src="account.js?v=1796073181"></script>
+  <script type="module" src="account.js?v=1796074303"></script>
 </body>
 </html>

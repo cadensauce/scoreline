@@ -12,6 +12,7 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         { "url": "https://github.com/cadensauce/scoreline/*" },
+        { "url": "https://cadensauce.github.io/scoreline/*" },
         { "url": "https://www.espn.com/*" },
         { "url": "https://*.espn.com/*" }
       ]
