@@ -169,22 +169,20 @@ let subs = [];
 let subsById = new Map();   // every phone with alerts on (chat alerts don't need followed teams)
 let subsAt = 0;
 let lastTest = null;   // shown in public/push.status so a test can be checked without logs
+async function answerTest(s) {
+  const at = Date.parse(s.prefs.testAt || "");
+  if (!at || Date.now() - at >= 600000 || sentKeys.has(s.id + "|test|" + at)) return;
+  sentKeys.add(s.id + "|test|" + at);
+  const result = await deliver(s, "✅ Scoreline alerts work", "This test came from the alert server, so alerts reach you even when the app is closed.", "test-" + at, 600);
+  lastTest = { at: new Date().toISOString(), asked: new Date(at).toISOString(), result };
+  console.log(new Date().toISOString(), "test →", s.id.slice(0, 8), result);
+}
+const toSub = (d) => { const x = d.data(); return { id: d.id, sub: { endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, favs: new Set(x.favs || []), prefs: x.prefs || {} }; };
 async function loadSubs() {
   const snap = await db.collection("pushSubs").get();
-  const all = snap.docs.map((d) => {
-    const x = d.data();
-    return { id: d.id, sub: { endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, favs: new Set(x.favs || []), prefs: x.prefs || {} };
-  }).filter((s) => s.sub.endpoint);
+  const all = snap.docs.map(toSub).filter((s) => s.sub.endpoint);
   // "Send test notification" in the app sets prefs.testAt; answer each new request once, within 10 minutes.
-  for (const s of all) {
-    const at = Date.parse(s.prefs.testAt || "");
-    if (at && Date.now() - at < 600000 && !sentKeys.has(s.id + "|test|" + at)) {
-      sentKeys.add(s.id + "|test|" + at);
-      const result = await deliver(s, "✅ Scoreline alerts work", "This test came from the alert server, so alerts reach you even when the app is closed.", "test", 600);
-      lastTest = { at: new Date().toISOString(), result };
-      console.log(new Date().toISOString(), "test →", s.id.slice(0, 8), result);
-    }
-  }
+  for (const s of all) await answerTest(s);
   subsById = new Map(all.map((s) => [s.id, s]));
   subs = all.filter((s) => s.favs.size);
   subsAt = Date.now();
@@ -522,6 +520,12 @@ try { const d = await stateDoc.get(); if (d.exists) newsState = { seen: d.data()
 let picksAt = 0, cleanupAt = 0, fantasyAt = 0, marksAt = 0, statsAt = 0;
 await seedShop(db);
 await loadSubs().catch((e) => console.log("subs error", e.message));
+// Tests are answered the moment a phone asks (the once-a-minute look above still catches any this misses).
+db.collection("pushSubs").onSnapshot((snap) => snap.docChanges().forEach((c) => {
+  if (c.type === "removed") return;
+  const s = toSub(c.doc);
+  if (s.sub.endpoint) answerTest(s).catch((e) => console.log("test error", e.message));
+}), (e) => console.log("test listener stopped", e.message));
 startChatMod(db, admin, { getSub: (id) => subsById.get(id), deliver, quietNow });   // chat alerts + Mod safety
 const until = Date.now() + RUN_FOR_MS;
 console.log("Push worker running until", new Date(until).toISOString());
