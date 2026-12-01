@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <!-- Scoreline version: bump on each release (major.minor); apps take it too. Build is bumped on every push. -->
   <meta name="version" content="2.0" />
-  <meta name="build" content="1796074897" />
+  <meta name="build" content="1796085740" />
   <!-- Security: scripts only from Scoreline itself and Google/Firebase (sign-in); no plugins; links can't change where
        the page loads from or where forms send; http images/requests are upgraded to https. Data feeds stay open (connect). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://*.firebaseapp.com https://www.google.com https://www.recaptcha.net; object-src 'none'; base-uri 'self' https://cadensauce.github.io; form-action 'self'; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; connect-src 'self' https: wss: ipc: http://ipc.localhost; upgrade-insecure-requests" />
@@ -8430,7 +8430,7 @@
       if (perm !== "granted") { toast("Allow notifications for Scoreline first."); return; }
       buzz(12);
       // With background alerts connected, the test comes from the alert server, the same way real alerts do.
-      if (alertsOn && pushActive) { pushTestAt = new Date().toISOString(); await pushSync(true); pushTestAt = ""; toast("Test requested. Close Scoreline; it arrives within a minute."); return; }
+      if (alertsOn && pushActive) { pushTestAt = new Date().toISOString(); store.set("pushTestAt", pushTestAt); await pushSync(true); toast(pushActive ? "Test requested. It should arrive in a few seconds (up to 2 minutes)." : "Couldn't reach the alert server. Check your connection and try again."); return; }
       notify("🏈 49ers touchdown", "SF 21 – 17 SEA · 4th 2:14", "test-49ers");
       toast("Test sent: check your notifications");
     });
@@ -8452,7 +8452,7 @@
     const subUrl = (id) => PUSH_DB + id + "?key=" + PUSH_KEY;
     let pushActive = false;
     window.scorelineDeviceId = deviceId; window.scorelinePushOn = () => pushActive;
-    let pushTestAt = "";
+    let pushTestAt = store.get("pushTestAt", "");   // kept with every save for 10 min: a later save used to erase the request before the server saw it
     // The installed Android app gets a push address from Android itself (Firebase Cloud Messaging).
     const nativePush = () => typeof window.ScorelineNative?.pushToken === "function";
     const canPush = () => MOBILE_APP && (nativePush() || (!TAURI && "serviceWorker" in navigator && "PushManager" in window));
@@ -8504,7 +8504,7 @@
         if (!alertsOn) return;                              // turned off while we were connecting
         const p = { ...alertPrefs() };
         try { p.tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
-        if (pushTestAt) p.testAt = pushTestAt;              // asks the alert server for a test alert
+        if (pushTestAt && Date.now() - Date.parse(pushTestAt) < 600000) p.testAt = pushTestAt;              // asks the alert server for a test alert
         const fields = {
           endpoint: { stringValue: endpoint }, p256dh: { stringValue: p256dh }, auth: { stringValue: auth },
           favs: { arrayValue: { values: [...state.favs, ...pfollows.map((p) => "p:" + p.k.replace("|", ":") + ":" + (p.t || ""))].slice(0, 200).map((f) => ({ stringValue: f })) } },   // teams, plus followed players as "p:lg:athlete:team" (big-moment alerts)
@@ -8641,6 +8641,6 @@
     if (store.get("afterReload", "") === "dev") { store.set("afterReload", ""); state.tab = "you"; render(); setTimeout(openDev, 700); }   // after Stop (View site as): back to Dev tools
   </script>
   <script src="models/wp.js" defer></script>
-  <script type="module" src="account.js?v=1796074897"></script>
+  <script type="module" src="account.js?v=1796085740"></script>
 </body>
 </html>
