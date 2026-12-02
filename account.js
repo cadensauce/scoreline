@@ -109,7 +109,7 @@ async function onUser(u) {
       authDone();
       return;
     }
-    recoveryEmail = (await fb.getDoc(fb.doc(db, "recovery", u.uid)).catch(() => null))?.data()?.email || "";
+    { const r = (await fb.getDoc(fb.doc(db, "recovery", u.uid)).catch(() => null))?.data(); recoveryEmail = r?.hint || (r?.email ? maskEmail(r.email) : ""); }   // only a hint like "t•••@gmail.com" comes back
     const p = await fb.getDoc(fb.doc(db, "profiles", u.uid));
     profile = p.exists() ? p.data() : null;
     if (profile) names[u.uid] = profile.username;
@@ -140,7 +140,16 @@ const SYNTH = "@users.scoreline-41f14.firebaseapp.com";
 const loginFor = (name) => cleanName(name).replace(/^@+/, "") + SYNTH;
 const isSynth = (e) => String(e || "").endsWith(SYNTH);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-let recoveryEmail = "";
+let recoveryEmail = "";   // a hint like "t•••@gmail.com" (the full address is locked: only the alert server can read it)
+// The recovery email is locked on this device with the alert server's public key before it's saved, so the database
+// (and anyone looking at it, the app's owner included) only sees scrambled text plus a short hint.
+async function sealEmail(email) {
+  const k = (await fb.getDoc(fb.doc(db, "public", "push")).catch(() => null))?.data()?.recoveryPub;
+  if (!k) throw new Error("Recovery emails can't be saved right now. Try again in a few minutes.");
+  const key = await crypto.subtle.importKey("jwk", JSON.parse(k), { name: "RSA-OAEP", hash: "SHA-256" }, false, ["encrypt"]);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "RSA-OAEP" }, key, new TextEncoder().encode(email)));
+  return { sealed: btoa(String.fromCharCode(...ct)), hint: maskEmail(email).slice(0, 80), at: fb.serverTimestamp() };
+}
 const contactEmail = () => recoveryEmail || (isSynth(user?.email) ? "" : user?.email || "");
 async function signUp(username, password, email, teen) {
   username = cleanName(username).replace(/^@+/, "");
@@ -148,7 +157,7 @@ async function signUp(username, password, email, teen) {
   if (email && !EMAIL_RE.test(email)) throw new Error("That email doesn't look right (or leave it empty).");
   if ((await fb.getDoc(fb.doc(db, "usernames", username)).catch(() => null))?.exists()) throw new Error("That username is taken. Try another.");
   const cred = await fb.createUserWithEmailAndPassword(auth, loginFor(username), password).catch((e) => { if (/email-already-in-use/.test(e?.code || "")) throw new Error("That username is taken. Try another."); throw e; });
-  if (email) { await fb.setDoc(fb.doc(db, "recovery", cred.user.uid), { email: email.slice(0, 100), at: fb.serverTimestamp() }).catch(() => {}); recoveryEmail = email; }
+  if (email) { try { const r = await sealEmail(email.slice(0, 100)); await fb.setDoc(fb.doc(db, "recovery", cred.user.uid), r); recoveryEmail = r.hint; } catch {} }
   try {
     await fb.setDoc(fb.doc(db, "usernames", username), { uid: cred.user.uid });
     await fb.setDoc(fb.doc(db, "profiles", cred.user.uid), { username, createdAt: fb.serverTimestamp() });
@@ -1525,7 +1534,7 @@ window.scorelineIdeas = {
 document.addEventListener("click", (e) => {
   if (!e.target.closest("[data-add-recovery]") || !user) return;
   const el = e.target.closest("[data-email]") || document.querySelector("[data-email]"); if (!el) return;
-  el.innerHTML = '<form class="acct-add" data-recovery-form><input type="email" placeholder="you@example.com" value="' + esc(recoveryEmail) + '" aria-label="Recovery email" autocomplete="email"><button class="pill-btn" type="submit">Save</button></form>' +
+  el.innerHTML = '<form class="acct-add" data-recovery-form><input type="email" placeholder="you@example.com" value="" aria-label="Recovery email" autocomplete="email"><button class="pill-btn" type="submit">Save</button></form>' +
     (recoveryEmail ? '<button type="button" class="acct-link" data-recovery-remove>Remove email</button>' : "");
   el.querySelector("input")?.focus();
 });
@@ -1534,8 +1543,8 @@ document.addEventListener("submit", async (e) => {
   e.preventDefault();
   const v = f.querySelector("input").value.trim();
   if (!EMAIL_RE.test(v)) return toast("That email doesn't look right.");
-  try { await fb.setDoc(fb.doc(db, "recovery", user.uid), { email: v.slice(0, 100), at: fb.serverTimestamp() }); recoveryEmail = v; buzz(12); toast("Recovery email saved"); refreshAccountSheet(); }
-  catch { toast("Couldn't save it. Try again."); }
+  try { const r = await sealEmail(v.slice(0, 100)); await fb.setDoc(fb.doc(db, "recovery", user.uid), r); recoveryEmail = r.hint; buzz(12); toast("Recovery email saved (locked, only used for resets and codes)"); refreshAccountSheet(); }
+  catch (err) { toast(/can't be saved/.test(err?.message || "") ? err.message : "Couldn't save it. Try again."); }
 });
 document.addEventListener("click", async (e) => {
   if (!e.target.closest("[data-recovery-remove]") || !user) return;

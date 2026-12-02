@@ -3,6 +3,7 @@ import { test, before, after, beforeEach } from "node:test";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { doc, getDoc, setDoc, deleteDoc, serverTimestamp, Timestamp, collection, getDocs } from "firebase/firestore";
+const SEALED = "A".repeat(342) + "==";   // a locked (scrambled) recovery email is always this long
 
 let env;
 before(async () => {
@@ -65,10 +66,12 @@ test("read-only pauses friend requests but reports still work", async () => {
 });
 
 test("recovery email: only your own, and it must look like an email", async () => {
-  await assertSucceeds(setDoc(doc(as("joe"), "recovery/joe"), { email: "joe@example.com", at: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(as("joe"), "recovery/joe"), { sealed: SEALED, hint: "j•••@example.com", at: serverTimestamp() }));
+  await assertFails(setDoc(doc(as("joe"), "recovery/joe"), { email: "joe@example.com", at: serverTimestamp() }));   // never plain text
+  await assertFails(setDoc(doc(as("joe"), "recovery/joe"), { sealed: SEALED, hint: "joe@example.com", at: serverTimestamp() }));   // the hint can't be the whole address
   await assertFails(getDoc(doc(as("ann"), "recovery/joe")));
-  await assertFails(setDoc(doc(as("ann"), "recovery/joe"), { email: "x@y.com", at: serverTimestamp() }));
-  await assertFails(setDoc(doc(as("ann"), "recovery/ann"), { email: "not an email", at: serverTimestamp() }));
+  await assertFails(setDoc(doc(as("ann"), "recovery/joe"), { sealed: SEALED, hint: "x•••@y.com", at: serverTimestamp() }));
+  await assertFails(setDoc(doc(as("ann"), "recovery/ann"), { sealed: "short", hint: "a•••@b.com", at: serverTimestamp() }));
 });
 test("forgot password: anyone can ask, nobody can read the requests", async () => {
   const anon = env.unauthenticatedContext().firestore();

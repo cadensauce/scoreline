@@ -643,8 +643,10 @@ service cloud.firestore {
     // Optional recovery email (username-only accounts): only you can see or change it; the worker emails codes/resets to it.
     match /recovery/{uid} {
       allow get, delete: if signedIn() && me() == uid;
-      allow create, update: if signedIn() && me() == uid && request.resource.data.keys().hasOnly(['email', 'at'])
-        && request.resource.data.email is string && request.resource.data.email.matches('^[^ @]+@[^ @]+[.][^ @][^ @]+$') && request.resource.data.email.size() <= 100
+      // Saved locked (scrambled with the alert server's key) plus a short hint like "t•••@gmail.com"; never as plain text.
+      allow create, update: if signedIn() && me() == uid && request.resource.data.keys().hasOnly(['sealed', 'hint', 'at'])
+        && request.resource.data.sealed is string && request.resource.data.sealed.matches('^[A-Za-z0-9+/]{342}==$')
+        && request.resource.data.hint is string && request.resource.data.hint.size() <= 80 && !request.resource.data.hint.matches('^[^•]{2,}@.*')
         && request.resource.data.at == request.time;
     }
     // "Forgot password" for username accounts: anyone can ask (signed out); the worker emails a reset link to that
