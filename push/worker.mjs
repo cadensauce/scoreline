@@ -49,7 +49,30 @@ if (!vapid?.publicKey || !vapid?.privateKey) {
   await vapidDoc.set(vapid);
   console.log("Made new push keys");
 }
-await db.collection("public").doc("push").set({ vapidPublic: vapid.publicKey });
+// Recovery emails are locked with this key pair: the app locks with the public half (public/push.recoveryPub); only
+// the worker has the private half (meta/recoveryKey, server-only), so the database shows scrambled text, not addresses.
+const rkDoc = db.collection("meta").doc("recoveryKey");
+let rk = (await rkDoc.get()).data();
+if (!rk?.privatePem) {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  rk = { privatePem: privateKey.export({ type: "pkcs8", format: "pem" }), publicJwk: JSON.stringify(publicKey.export({ format: "jwk" })) };
+  await rkDoc.set(rk);
+}
+const rkPublic = crypto.createPublicKey({ key: JSON.parse(rk.publicJwk), format: "jwk" });
+const maskEmail = (e) => { const [u, d] = String(e || "").split("@"); return d ? (u[0] || "") + "•••@" + d : "Hidden"; };
+const sealEmail = (e) => crypto.publicEncrypt({ key: rkPublic, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, Buffer.from(e)).toString("base64");
+const openEmail = (d) => {
+  if (d?.sealed) { try { return crypto.privateDecrypt({ key: rk.privatePem, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, Buffer.from(d.sealed, "base64")).toString(); } catch { return ""; } }
+  return d?.email || "";
+};
+const recoveryEmailOf = async (uid) => openEmail((await db.collection("recovery").doc(uid).get().catch(() => null))?.data());
+await db.collection("public").doc("push").set({ vapidPublic: vapid.publicKey, recoveryPub: rk.publicJwk });
+// Lock any recovery email still saved as plain text (from before this change).
+for (const d of (await db.collection("recovery").get()).docs) {
+  const x = d.data(); if (!x.email || x.sealed) continue;
+  await d.ref.set({ sealed: sealEmail(x.email), hint: maskEmail(x.email), at: x.at || admin.firestore.FieldValue.serverTimestamp() }).catch((e) => console.log("recovery lock failed", e.message));
+  console.log("locked a recovery email");
+}
 webpush.setVapidDetails("https://cadensauce.github.io/scoreline/", vapid.publicKey, vapid.privateKey);
 console.log("Push worker ready for project", sa.project_id);
 // Startup check that ESPN answers from this server (shown in public/push.espnCheck).
@@ -105,7 +128,7 @@ db.collection("otpRequests").onSnapshot((snap) => {
     try {
       const u = await admin.auth().getUser(uid);
       // Username accounts sign in with a made-up address; their codes go to the optional recovery email instead.
-      const rec = (await db.collection("recovery").doc(uid).get().catch(() => null))?.data()?.email || "";
+      const rec = await recoveryEmailOf(uid);
       const to = rec || (u.email && !u.email.endsWith(SYNTH) ? u.email : "");
       if (!to) { await answer(uid, { error: "Add an email to your account first (Account → Add one)." }); return; }
       const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
@@ -133,7 +156,7 @@ db.collection("resetRequests").onSnapshot((snap) => {
     try {
       const uid = (await db.collection("usernames").doc(username).get()).data()?.uid; if (!uid) return;
       if (Date.now() - (lastReset.get(uid) || 0) < 15 * 60 * 1000) return;
-      const to = (await db.collection("recovery").doc(uid).get()).data()?.email; if (!to) return;
+      const to = await recoveryEmailOf(uid); if (!to) return;
       const u = await admin.auth().getUser(uid); if (!u.email) return;
       const link = await admin.auth().generatePasswordResetLink(u.email);
       lastReset.set(uid, Date.now());
